@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.careos.app",
+      "sha256_cert_fingerprints": [
+        "C7:C9:38:36:84:01:36:0A:18:58:C1:18:1B:5D:B3:AF:B8:44:16:21:6A:68:40:DB:A3:5B:23:E3:E4:3E:FF:0C"
+      ]
+    }
+  }
+]
