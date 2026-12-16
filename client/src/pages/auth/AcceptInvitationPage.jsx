@@ -10,6 +10,7 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
+import { OpenInApp } from './components/OpenInApp';
 import {
   ROLE_LABELS,
   ROLE_BADGE_VARIANTS,
@@ -225,6 +226,8 @@ export function AcceptInvitationPage() {
       {/* Verified Invitation Details */}
       {invitationData && (
         <div className="space-y-5 animate-in fade-in duration-200">
+          <OpenInApp token={(urlToken || tokenInput).trim()} />
+
           {/* Invitation Dossier Card */}
           <div className="p-4 sm:p-5 rounded-2xl bg-surface-container-low border border-outline-variant/30 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
