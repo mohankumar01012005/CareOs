@@ -61,7 +61,7 @@ CareOs/
 | **Database ODM** | Mongoose | `^9.10.0` | Strict schema validation, compound indexes, transactions |
 | **Authentication** | `jsonwebtoken` / `bcryptjs` | `^9.0.3` / `^3.0.3` | HMAC SHA-256 JWT tokens, 12 salt rounds bcrypt hashing |
 | **Input Validation** | `express-validator` | `^7.3.2` | Route-level schema enforcement and sanitization |
-| **Cloud Storage** | `@aws-sdk/client-s3` | `^3.1139.0` | S3 document vault storage with SSE-KMS encryption |
+| **Cloud Storage** | `@aws-sdk/client-s3` | `^3.1139.0` | S3 document vault storage, encrypted at rest (SSE-S3, or SSE-KMS if `KMS_KEY_ID` is set) |
 | **Presigned URLs** | `@aws-sdk/s3-request-presigner`| `^3.1139.0` | Time-limited GET download URLs |
 | **Multipart Parsing** | `multer` | `^2.4.0` | In-memory binary buffer streaming to S3 (no temp disk writes) |
 | **Web Frontend** | React / Vite | `^19.2.8` / `^8.3.0` | SPA frontend consuming the backend via `/api` proxy |
@@ -159,7 +159,7 @@ node test-care-tasks.js            # Task creation, workload, completion timelin
 node test-medications.js           # Meds, daily schedule, dose logging, stock
 node test-care-notes.js            # Shift handovers, pinning, vitals snapshot
 node test-care-documents.js        # Vault link mode, privacy levels, audit log
-node test-care-documents-s3.js     # Multipart upload, SSE-KMS, presigned URLs
+node test-care-documents-s3.js     # Multipart upload (mock S3), presigned URLs
 node test-health-tracker.js        # Vitals, symptoms, baseline thresholds, brief
 node test-rbac.js                  # 6-role permission matrix & security boundaries
 ```
@@ -184,8 +184,9 @@ node test-rbac.js                  # 6-role permission matrix & security boundar
 | `CLIENT_URL` | `http://localhost:5173` | Allowed origin for web browser CORS |
 | `INVITATION_EXPIRES_IN_HOURS` | `48` | Lifetime of single-use invitation tokens |
 | `AWS_REGION` | `ap-south-1` | AWS S3 region for document storage |
-| `S3_DOCUMENT_BUCKET` | *Optional* | Name of private S3 bucket for documents |
-| `KMS_KEY_ID` | *Optional* | KMS key ID/ARN for S3 SSE-KMS encryption |
+| `S3_DOCUMENT_BUCKET` | *Needed for uploads* | Name of private S3 bucket for documents. Blank → uploads return 503 `STORAGE_NOT_CONFIGURED` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | *Needed on Vercel* | Keys of an IAM user limited to that bucket. Check the setup with `node scripts/check-s3.js` |
+| `KMS_KEY_ID` | *Optional* | KMS key ID/ARN. Empty → SSE-S3 (AES-256) encryption |
 | `MAX_DOCUMENT_FILE_SIZE_MB` | `15` | Maximum upload size in MB (defaults to 15MB) |
 | `PRESIGNED_URL_EXPIRES_SECONDS` | `300` | Standard download link expiry (5 minutes) |
 | `EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS` | `900` | Emergency document download link expiry (15 minutes) |

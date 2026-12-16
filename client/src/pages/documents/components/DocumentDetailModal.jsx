@@ -199,7 +199,7 @@ export function DocumentDetailModal({
                 )}
                 {isS3Vault && (
                   <Badge variant="success" size="sm" icon="lock">
-                    AWS KMS Encrypted
+                    Encrypted
                   </Badge>
                 )}
               </div>
@@ -305,7 +305,7 @@ export function DocumentDetailModal({
                     </span>
                     <span className="text-[11px] text-on-surface-variant truncate font-mono">
                       {isS3Vault
-                        ? `Amazon S3 (${document.s3Region || 'ap-south-1'}) • SSE-KMS`
+                        ? `Amazon S3 (${document.s3Region || 'ap-south-1'}) • Encrypted`
                         : document.fileUrl}
                     </span>
                   </div>

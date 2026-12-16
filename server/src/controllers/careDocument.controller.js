@@ -74,7 +74,7 @@ const canUserAccessDocument = (doc, userRole, userId) => {
 };
 
 /**
- * 1. Upload a real file to S3 with KMS encryption and create document record
+ * 1. Upload a real file to S3 (encrypted) and create document record
  * @route POST /api/care-circles/:circleId/documents/upload
  */
 const uploadDocumentFile = async (req, res, next) => {
@@ -141,7 +141,7 @@ const uploadDocumentFile = async (req, res, next) => {
       originalFileName: req.file.originalname,
     });
 
-    // 4. Upload buffer to S3 with SSE-KMS
+    // 4. Upload buffer to S3, encrypted at rest
     const uploadResult = await uploadFileToS3({
       bucket: S3_DOCUMENT_BUCKET,
       key: s3Key,

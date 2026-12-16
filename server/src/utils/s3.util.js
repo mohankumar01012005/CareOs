@@ -13,9 +13,15 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
  * AWS Region and Storage Configuration
  */
 const AWS_REGION = process.env.AWS_REGION || "ap-south-1";
+const IS_MOCK_STORAGE = process.env.USE_MOCK_S3 === "true";
+// No guessed bucket name for real storage: family documents must never go to a bucket we don't own.
 const S3_DOCUMENT_BUCKET =
-  process.env.S3_DOCUMENT_BUCKET || "careos-documents-production-ap-south-1";
-const KMS_KEY_ID = process.env.KMS_KEY_ID || undefined;
+  process.env.S3_DOCUMENT_BUCKET || (IS_MOCK_STORAGE ? "careos-mock-documents" : "");
+// A leftover "PASTE_..." example value counts as not set.
+const isPlaceholder = (value) => value.startsWith("PASTE_");
+const RAW_KMS_KEY_ID = (process.env.KMS_KEY_ID || "").trim();
+const KMS_KEY_ID =
+  RAW_KMS_KEY_ID && !isPlaceholder(RAW_KMS_KEY_ID) ? RAW_KMS_KEY_ID : undefined;
 const MAX_DOCUMENT_FILE_SIZE_BYTES =
   (Number(process.env.MAX_DOCUMENT_FILE_SIZE_MB) || 15) * 1024 * 1024;
 const DEFAULT_PRESIGNED_URL_EXPIRES_SECONDS =
@@ -25,11 +31,32 @@ const EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS =
 
 /**
  * S3 Client initialization
- * On EC2 with IAM instance profile, AWS SDK automatically retrieves credentials from IMDSv2.
+ * S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY are used when set. They have their own names because hosts
+ * such as Vercel run on AWS and may set the standard AWS_* credential variables themselves.
+ * Otherwise the AWS SDK finds credentials on its own (e.g. an EC2 instance profile).
  */
 const s3Client = new S3Client({
   region: AWS_REGION,
+  ...(process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+    ? {
+        credentials: {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID.trim(),
+          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY.trim(),
+        },
+      }
+    : {}),
 });
+
+/**
+ * Fail with a clear, stable code when real storage has not been set up yet
+ */
+const assertStorageConfigured = (bucket) => {
+  if (bucket && !isPlaceholder(bucket)) return;
+  const error = new Error("Document storage is not set up on the server.");
+  error.statusCode = 503;
+  error.code = "STORAGE_NOT_CONFIGURED";
+  throw error;
+};
 
 /**
  * Allowed MIME Types & Extensions
@@ -271,7 +298,8 @@ const validateFileForUpload = (file) => {
 };
 
 /**
- * Upload file buffer directly to S3 with SSE-KMS encryption
+ * Upload file buffer directly to S3, always encrypted at rest:
+ * SSE-S3 (AES-256, keys managed by S3) by default, or SSE-KMS when KMS_KEY_ID is set.
  */
 const uploadFileToS3 = async ({
   bucket = S3_DOCUMENT_BUCKET,
@@ -281,23 +309,26 @@ const uploadFileToS3 = async ({
   metadata = {},
   kmsKeyId = KMS_KEY_ID,
 }) => {
+  const encryption = kmsKeyId ? "aws:kms" : "AES256";
+
   if (process.env.USE_MOCK_S3 === "true") {
     return {
       bucket,
       key,
       versionId: "mock-v1-" + Date.now(),
       eTag: crypto.createHash("md5").update(buffer).digest("hex"),
-      serverSideEncryption: "aws:kms",
+      serverSideEncryption: encryption,
     };
   }
+
+  assertStorageConfigured(bucket);
 
   const putParams = {
     Bucket: bucket,
     Key: key,
     Body: buffer,
     ContentType: contentType || "application/octet-stream",
-    ServerSideEncryption: "aws:kms",
-    BucketKeyEnabled: true,
+    ServerSideEncryption: encryption,
     Metadata: {
       ...metadata,
       uploadedAt: new Date().toISOString(),
@@ -306,6 +337,7 @@ const uploadFileToS3 = async ({
 
   if (kmsKeyId) {
     putParams.SSEKMSKeyId = kmsKeyId;
+    putParams.BucketKeyEnabled = true;
   }
 
   const command = new PutObjectCommand(putParams);
@@ -316,7 +348,7 @@ const uploadFileToS3 = async ({
     key,
     versionId: response.VersionId || null,
     eTag: response.ETag ? response.ETag.replace(/"/g, "") : null,
-    serverSideEncryption: response.ServerSideEncryption || "aws:kms",
+    serverSideEncryption: response.ServerSideEncryption || encryption,
   };
 };
 
@@ -342,6 +374,8 @@ const getPresignedDownloadUrl = async ({
       fileName: safeFileName,
     };
   }
+
+  assertStorageConfigured(bucket);
 
   const getParams = {
     Bucket: bucket,
