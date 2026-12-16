@@ -15,6 +15,9 @@ const validate = (req, res, next) => {
     return res.status(400).json({
       success: false,
       message: "Validation failed",
+      // Stable code so apps can show a translated message; `field` says which box to fix.
+      code: "VALIDATION_ERROR",
+      field: formattedErrors[0] ? formattedErrors[0].field : null,
       errors: formattedErrors,
     });
   }

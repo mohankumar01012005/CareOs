@@ -36,6 +36,7 @@ const errorHandler = (err, req, res, next) => {
       success: false,
       message: "Validation Error",
       code: "VALIDATION_ERROR",
+      field: errors[0] ? errors[0].field : null,
       errors,
     });
   }

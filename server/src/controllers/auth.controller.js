@@ -145,6 +145,24 @@ const login = async (req, res, next) => {
   }
 };
 
+// Weak networks: the server may rotate the token but the reply never reaches the phone, so the phone
+// tries again with the old token. Within this window, and only if the new token was never used, we hand
+// back that same new token instead of treating it as theft. Set REFRESH_REUSE_GRACE_SECONDS=0 to turn off.
+const REFRESH_REUSE_GRACE_MS =
+  Math.max(0, Number(process.env.REFRESH_REUSE_GRACE_SECONDS ?? 120) || 0) * 1000;
+
+/**
+ * If an already-rotated token is presented again shortly after rotation and its replacement is still
+ * unused, return that replacement (lost-reply retry). Otherwise return null.
+ */
+const findGraceReplacement = async (tokenDoc) => {
+  if (!REFRESH_REUSE_GRACE_MS || !tokenDoc.replacedByToken || !tokenDoc.revokedAt) return null;
+  if (Date.now() - new Date(tokenDoc.revokedAt).getTime() > REFRESH_REUSE_GRACE_MS) return null;
+  const child = await RefreshToken.findOne({ token: tokenDoc.replacedByToken });
+  if (!child || child.revoked || new Date() > child.expiresAt) return null;
+  return child;
+};
+
 /**
  * Refresh access token using a valid refresh token with token rotation
  * POST /api/auth/refresh
@@ -194,6 +212,26 @@ const refresh = async (req, res, next) => {
 
     // Reuse detection: If token was already revoked, someone may be attempting token replay
     if (tokenDoc.revoked) {
+      // ...unless it is the same phone retrying after a lost reply (see REFRESH_REUSE_GRACE_MS).
+      const replacement = await findGraceReplacement(tokenDoc);
+      if (replacement) {
+        const graceUser = await User.findById(tokenDoc.userId);
+        if (graceUser && graceUser.accountStatus === "active") {
+          return res.status(200).json({
+            success: true,
+            message: "Tokens refreshed successfully.",
+            data: {
+              tokens: {
+                accessToken: generateAccessToken(graceUser),
+                refreshToken: replacement.token,
+                expiresIn: ACCESS_TOKEN_EXPIRES_IN,
+              },
+            },
+          });
+        }
+      }
+
+
       // Invalidate all tokens for this user as a security precaution
       await RefreshToken.updateMany(
         { userId: tokenDoc.userId },
@@ -234,12 +272,8 @@ const refresh = async (req, res, next) => {
     const newAccessToken = generateAccessToken(user);
     const newRefreshToken = generateRefreshToken(user);
 
-    tokenDoc.revoked = true;
-    tokenDoc.revokedAt = new Date();
-    tokenDoc.replacedByToken = newRefreshToken;
-    await tokenDoc.save();
-
-    // Store new refresh token
+    // Store the new token first, then claim the old one atomically. If two refreshes with the same
+    // token arrive together (phone retry), only one rotates; the other gets the same new token.
     await RefreshToken.create({
       token: newRefreshToken,
       userId: user._id,
@@ -247,6 +281,37 @@ const refresh = async (req, res, next) => {
       userAgent: req.headers["user-agent"] || null,
       ipAddress: req.ip || null,
     });
+
+    const claimed = await RefreshToken.findOneAndUpdate(
+      { _id: tokenDoc._id, revoked: false },
+      { revoked: true, revokedAt: new Date(), replacedByToken: newRefreshToken },
+      { new: true }
+    );
+
+    if (!claimed) {
+      // Lost the race: drop our token and return the winner's replacement if it is still fresh.
+      await RefreshToken.deleteOne({ token: newRefreshToken });
+      const latest = await RefreshToken.findById(tokenDoc._id);
+      const replacement = latest ? await findGraceReplacement(latest) : null;
+      if (!replacement) {
+        return res.status(401).json({
+          success: false,
+          message: "Refresh token session not found or already invalidated.",
+          code: "REFRESH_TOKEN_NOT_FOUND",
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        message: "Tokens refreshed successfully.",
+        data: {
+          tokens: {
+            accessToken: newAccessToken,
+            refreshToken: replacement.token,
+            expiresIn: ACCESS_TOKEN_EXPIRES_IN,
+          },
+        },
+      });
+    }
 
     return res.status(200).json({
       success: true,

@@ -681,9 +681,37 @@ const updateDoseLog = async (req, res, next) => {
 
     if (notes !== undefined) doseLog.notes = notes;
     if (skipReason !== undefined) doseLog.skipReason = skipReason;
-    if (status !== undefined) doseLog.status = status;
+
+    // Status change (e.g. "Give now" after a skip): record who did it and when, and keep stock correct.
+    if (status !== undefined && status !== doseLog.status) {
+      const medication = await Medication.findOne({ _id: doseLog.medication, careCircle: circleId });
+      const tracked = medication && medication.stock && medication.stock.tracked;
+      const qty = doseLog.quantityTaken !== undefined && doseLog.quantityTaken !== null ? doseLog.quantityTaken : 1;
+
+      if (status === DOSE_STATUS.TAKEN) {
+        if (tracked && !doseLog.stockDeducted) {
+          medication.stock.currentQuantity = Math.max(0, medication.stock.currentQuantity - qty);
+          await medication.save();
+          doseLog.stockDeducted = true;
+        }
+        // A given dose has no skip reason (unless the caller sent one on purpose).
+        if (skipReason === undefined) doseLog.skipReason = null;
+      } else if (doseLog.stockDeducted) {
+        // TAKEN → SKIPPED/MISSED: put the tablets back.
+        if (tracked) {
+          medication.stock.currentQuantity = medication.stock.currentQuantity + qty;
+          await medication.save();
+        }
+        doseLog.stockDeducted = false;
+      }
+
+      doseLog.status = status;
+      doseLog.administeredBy = req.userId;
+      doseLog.administeredAt = new Date();
+    }
 
     await doseLog.save();
+    await doseLog.populate("administeredBy", "name email");
 
     res.json({
       success: true,
