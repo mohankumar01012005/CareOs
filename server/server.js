@@ -8,6 +8,7 @@ const authRoutes = require("./src/routes/auth.routes");
 const careCircleRoutes = require("./src/routes/careCircle.routes");
 const invitationRoutes = require("./src/routes/invitation.routes");
 const { notFoundHandler, errorHandler } = require("./src/middleware/error.middleware");
+const { connectDB } = require("./src/config/db");
 
 const app = express();
 
@@ -59,8 +60,7 @@ if (require.main === module) {
     process.exit(1);
   }
 
-  mongoose
-    .connect(MONGO_URI)
+  connectDB()
     .then(() => {
       console.log("MongoDB connected successfully.");
 
