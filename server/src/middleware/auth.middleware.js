@@ -75,6 +75,7 @@ const authenticate = async (req, res, next) => {
     return res.status(500).json({
       success: false,
       message: "Internal authentication error",
+      code: "INTERNAL_ERROR",
       error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
