@@ -124,11 +124,11 @@ export function DocumentCard({
               </Badge>
             )}
 
-            {/* S3 Vault KMS Badge */}
+            {/* Encrypted storage badge */}
             {isS3Vault && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success-container/20 text-success text-[10px] font-bold">
                 <Icon name="lock" size={11} />
-                <span>KMS</span>
+                <span>Encrypted</span>
               </span>
             )}
           </div>

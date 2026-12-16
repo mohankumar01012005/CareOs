@@ -41,6 +41,13 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Handle file upload errors (multer), e.g. a file over the size limit
+  if (err.name === "MulterError") {
+    const tooLarge = err.code === "LIMIT_FILE_SIZE";
+    statusCode = tooLarge ? 413 : 400;
+    code = tooLarge ? "FILE_TOO_LARGE" : "INVALID_UPLOAD";
+  }
+
   // Handle CastError (invalid ObjectId)
   if (err.name === "CastError") {
     statusCode = 400;

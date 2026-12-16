@@ -117,12 +117,12 @@ export function DocumentFormModal({
   const handleFileSelect = (file) => {
     if (!file) return;
 
-    // Check size limit (15MB)
-    const maxSizeBytes = 15 * 1024 * 1024;
+    // Check size limit (4MB: the online server cannot take more)
+    const maxSizeBytes = 4 * 1024 * 1024;
     if (file.size > maxSizeBytes) {
       setValidationErrors((prev) => ({
         ...prev,
-        file: 'File size exceeds maximum allowed 15MB limit',
+        file: 'File size exceeds maximum allowed 4MB limit',
       }));
       return;
     }
@@ -282,7 +282,7 @@ export function DocumentFormModal({
                 {isEditing ? 'Edit Document Metadata' : 'Add Document to Secure Vault'}
               </h2>
               <p className="text-xs text-on-surface-variant">
-                Encrypted with AWS KMS & stored privately in Amazon S3.
+                Encrypted & stored privately in Amazon S3.
               </p>
             </div>
           </div>
@@ -396,7 +396,7 @@ export function DocumentFormModal({
                         Click to browse or drag & drop document
                       </span>
                       <p className="text-[11px] text-on-surface-variant mt-0.5">
-                        PDF, JPG, PNG, DOCX, XLSX, TXT (Max 15MB) • SSE-KMS Encrypted
+                        PDF, JPG, PNG, DOCX, XLSX, TXT (Max 4MB) • Encrypted
                       </p>
                     </div>
                   </div>
