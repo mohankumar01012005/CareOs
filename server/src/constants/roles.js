@@ -70,6 +70,19 @@ const INVITATION_ROLES = Object.freeze([
   CAREOS_ROLES.PAID_CARETAKER,
 ]);
 
+/**
+ * Roles the Main Caretaker may assign to an existing member (PATCH member role).
+ * MAIN_CARETAKER is never assignable this way: ownership transfer is a separate flow.
+ * CARE_RECEIVER is allowed so the patient's own phone account can be marked as the patient.
+ */
+const ASSIGNABLE_MEMBER_ROLES = Object.freeze([
+  CAREOS_ROLES.SUB_CARETAKER,
+  CAREOS_ROLES.FAMILY_MEMBER,
+  CAREOS_ROLES.CARE_RECEIVER,
+  CAREOS_ROLES.PAID_DOCTOR,
+  CAREOS_ROLES.PAID_CARETAKER,
+]);
+
 const INVITATION_STATUS = Object.freeze({
   PENDING: "PENDING",
   ACCEPTED: "ACCEPTED",
@@ -411,6 +424,7 @@ module.exports = {
   BLOOD_GROUPS,
   GENDERS,
   INVITATION_ROLES,
+  ASSIGNABLE_MEMBER_ROLES,
   INVITATION_STATUS,
   ALL_INVITATION_STATUSES,
   DEFAULT_INVITATION_EXPIRY_HOURS,

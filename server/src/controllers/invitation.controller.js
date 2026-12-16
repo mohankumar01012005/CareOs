@@ -347,19 +347,33 @@ const acceptInvitation = async (req, res, next) => {
         throw err;
       }
 
-      // 1. Create CareCircleMember with role strictly from invitation
-      const [membership] = await CareCircleMember.create(
-        [
-          {
-            careCircle: invitation.careCircle,
-            user: user._id,
-            role: invitation.role,
-            membershipStatus: MEMBERSHIP_STATUS.ACTIVE,
-            joinedAt: new Date(),
-          },
-        ],
-        { session }
-      );
+      // 1. Create CareCircleMember with role strictly from invitation.
+      // A removed (INACTIVE/SUSPENDED) member who is re-invited gets their old record
+      // reactivated, because (careCircle, user) is unique.
+      let membership = await CareCircleMember.findOne({
+        careCircle: invitation.careCircle,
+        user: user._id,
+      }).session(session);
+
+      if (membership) {
+        membership.role = invitation.role;
+        membership.membershipStatus = MEMBERSHIP_STATUS.ACTIVE;
+        membership.joinedAt = new Date();
+        await membership.save({ session });
+      } else {
+        [membership] = await CareCircleMember.create(
+          [
+            {
+              careCircle: invitation.careCircle,
+              user: user._id,
+              role: invitation.role,
+              membershipStatus: MEMBERSHIP_STATUS.ACTIVE,
+              joinedAt: new Date(),
+            },
+          ],
+          { session }
+        );
+      }
 
       // 2. Mark invitation as ACCEPTED
       invitation.status = INVITATION_STATUS.ACCEPTED;

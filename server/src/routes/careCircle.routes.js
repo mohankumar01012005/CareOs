@@ -18,7 +18,11 @@ const validate = require("../middleware/validate.middleware");
 const {
   createCareCircleValidationRules,
   circleIdParamValidationRules,
+  updateCareCircleValidationRules,
+  memberIdParamValidationRules,
+  updateMemberRoleValidationRules,
 } = require("../validators/careCircle.validator");
+const { CARETAKER_ROLES } = require("../constants/roles");
 const {
   createInvitationValidationRules,
   invitationIdParamValidationRules,
@@ -56,6 +60,55 @@ router.get(
   validate,
   verifyCircleMembership,
   careCircleController.getCareCircleDetails
+);
+
+/**
+ * @route   PATCH /api/care-circles/:circleId
+ * @desc    Update the circle name and/or the care recipient (patient) details, incl. emergency contact
+ * @access  Private (Main Caretaker or Sub Caretaker)
+ */
+router.patch(
+  "/:circleId",
+  authenticate,
+  circleIdParamValidationRules,
+  updateCareCircleValidationRules,
+  validate,
+  verifyCircleMembership,
+  requireCircleRole(CARETAKER_ROLES),
+  careCircleController.updateCareCircle
+);
+
+/**
+ * @route   PATCH /api/care-circles/:circleId/members/:memberId
+ * @desc    Change a member's role (cannot target yourself or the Main Caretaker)
+ * @access  Private (Main Caretaker Only)
+ */
+router.patch(
+  "/:circleId/members/:memberId",
+  authenticate,
+  circleIdParamValidationRules,
+  memberIdParamValidationRules,
+  updateMemberRoleValidationRules,
+  validate,
+  verifyCircleMembership,
+  requireMainCaretaker,
+  careCircleController.updateMemberRole
+);
+
+/**
+ * @route   DELETE /api/care-circles/:circleId/members/:memberId
+ * @desc    Remove a member (soft: membership becomes INACTIVE; can be re-invited)
+ * @access  Private (Main Caretaker Only)
+ */
+router.delete(
+  "/:circleId/members/:memberId",
+  authenticate,
+  circleIdParamValidationRules,
+  memberIdParamValidationRules,
+  validate,
+  verifyCircleMembership,
+  requireMainCaretaker,
+  careCircleController.removeMember
 );
 
 /**
