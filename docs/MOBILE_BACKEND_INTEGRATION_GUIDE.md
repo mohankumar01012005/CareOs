@@ -1,0 +1,1173 @@
+# CareOS Backend Discovery & Mobile Integration Guide
+
+> **Target Audience:** React Native + Expo + TypeScript Mobile Engineering Team  
+> **Repository Context:** CareOS Web & Backend Monorepo (`mohankumar01012005/CareOs`)  
+> **Backend Stack:** Node.js (CommonJS), Express 5.2.1, MongoDB with Mongoose 9.10.0, AWS SDK v3  
+> **Status:** Production-Ready API Contract & Discovery Report  
+
+---
+
+## Table of Contents
+1. [Repository and Architecture Overview](#1-repository-and-architecture-overview)
+2. [Local Development, Environment & Startup](#2-local-development-environment--startup)
+3. [Authentication and Authorization Architecture](#3-authentication-and-authorization-architecture)
+4. [Complete API Endpoint Inventory](#4-complete-api-endpoint-inventory)
+5. [Data Models, Schemas & Domain Business Rules](#5-data-models-schemas--domain-business-rules)
+6. [Mobile Networking Requirements & Device Connectivity](#6-mobile-networking-requirements--device-connectivity)
+7. [End-to-End Request & Response Flow Examples](#7-end-to-end-request--response-flow-examples)
+8. [Feature Readiness & Known Limitations](#8-feature-readiness--known-limitations)
+9. [Testing Verification & Integration Roadmap](#9-testing-verification--integration-roadmap)
+
+---
+
+## 1. Repository and Architecture Overview
+
+### 1.1 Directory Structure
+The CareOS repository contains both the backend server and the web frontend:
+
+```
+CareOs/
+├── server/                    # Node.js + Express 5 Backend API
+│   ├── src/
+│   │   ├── constants/         # Domain enums, roles, baselines, permissions (roles.js)
+│   │   ├── controllers/       # HTTP route controllers (business orchestration)
+│   │   ├── middleware/        # JWT auth, circle RBAC, express-validator, error handler
+│   │   ├── models/            # 14 Mongoose data schemas
+│   │   ├── routes/            # Route module declarations
+│   │   ├── utils/             # JWT tokens, S3 integration, vital deviation logic
+│   │   └── validators/        # express-validator schemas for all endpoints
+│   ├── server.js              # Application entry point, Express configuration, DB connection
+│   ├── package.json           # Backend dependencies and lifecycle scripts
+│   ├── .env.example           # Backend environment configuration template
+│   └── test-*.js              # 10 standalone end-to-end test suites
+├── client/                    # React 19 + Vite 8 Web Application
+│   ├── src/
+│   │   ├── api/               # API clients (client.js fetch wrapper & domain APIs)
+│   │   ├── components/        # UI components & application layout
+│   │   ├── context/           # React Context (AuthContext, CareCircleContext)
+│   │   ├── pages/             # Route views (auth, dashboard, tasks, meds, notes, docs, circle)
+│   │   └── App.jsx            # Router setup and route guards
+│   ├── vite.config.js         # Dev proxy: /api -> http://127.0.0.1:5000
+│   ├── package.json           # Frontend dependencies
+│   └── .env.example           # Frontend environment configuration template
+└── docs/                      # Technical and architectural documentation
+```
+
+### 1.2 Technology Stack and Verified Versions
+| Component | Technology | Version | Purpose / Verified Configuration |
+|---|---|---|---|
+| **Runtime** | Node.js | `>=18.0.0` (Native `fetch` supported) | CommonJS module system (`"type": "commonjs"` in `server/package.json`) |
+| **Framework** | Express | `^5.2.1` | Core HTTP routing and middleware pipeline |
+| **Database ODM** | Mongoose | `^9.10.0` | Strict schema validation, compound indexes, transactions |
+| **Authentication** | `jsonwebtoken` / `bcryptjs` | `^9.0.3` / `^3.0.3` | HMAC SHA-256 JWT tokens, 12 salt rounds bcrypt hashing |
+| **Input Validation** | `express-validator` | `^7.3.2` | Route-level schema enforcement and sanitization |
+| **Cloud Storage** | `@aws-sdk/client-s3` | `^3.1139.0` | S3 document vault storage with SSE-KMS encryption |
+| **Presigned URLs** | `@aws-sdk/s3-request-presigner`| `^3.1139.0` | Time-limited GET download URLs |
+| **Multipart Parsing** | `multer` | `^2.4.0` | In-memory binary buffer streaming to S3 (no temp disk writes) |
+| **Web Frontend** | React / Vite | `^19.2.8` / `^8.3.0` | SPA frontend consuming the backend via `/api` proxy |
+
+### 1.3 Web Frontend Communication Pattern
+The web application uses a centralized API client in [`client/src/api/client.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/client/src/api/client.js):
+- Base URL is resolved via `import.meta.env.VITE_API_URL || ''`. In local development, it is empty and Vite proxies `/api` requests to `http://127.0.0.1:5000`.
+- Requests include `Authorization: Bearer <accessToken>` when a token exists in `localStorage`.
+- When an API call fails with status `401 Unauthorized` (and is not a login or refresh request), `client.js` queues incoming requests, issues a `POST /api/auth/refresh` request with `{ refreshToken }`, stores the new token pair, and retries the queued requests.
+- If token refresh fails, it broadcasts a `careos:auth_expired` event, removes stored tokens, and redirects the user to login.
+
+### 1.4 Backend Initialization and Route Registration
+The entry point is [`server/server.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/server.js):
+1. **Middlewares**:
+   - `cors`: Configured with `origin: process.env.CLIENT_URL || "http://localhost:5173"` and `credentials: true`.
+   - `express.json({ limit: "10mb" })`: Parses JSON request payloads up to 10MB.
+   - `express.urlencoded({ extended: true, limit: "10mb" })`: Parses URL-encoded data.
+   - `cookieParser()`: Reads cookie headers (reserved for browser sessions; mobile consumes JSON tokens directly).
+2. **Top-Level Route Mounting**:
+   - `app.use("/api/auth", authRoutes)`
+   - `app.use("/api/care-circles", careCircleRoutes)`
+   - `app.use("/api/invitations", invitationRoutes)`
+3. **Nested Sub-Module Mounting**:
+   Inside [`server/src/routes/careCircle.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/careCircle.routes.js), sub-routes are scoped by circle ID:
+   - `/api/care-circles/:circleId/tasks` -> `careTaskRoutes`
+   - `/api/care-circles/:circleId/medications` -> `medicationRoutes`
+   - `/api/care-circles/:circleId/notes` -> `careNoteRoutes`
+   - `/api/care-circles/:circleId/documents` -> `careDocumentRoutes`
+   - `/api/care-circles/:circleId/health` -> `healthTrackerRoutes`
+4. **Error Handling**:
+   - `notFoundHandler`: Catches unhandled routes and returns `404 NOT_FOUND`.
+   - `errorHandler`: Normalizes MongoDB duplicate key errors (409), Mongoose validation errors (400), malformed JSON (400), CastErrors (400), and unhandled server errors (500).
+
+### 1.5 Real-Time & WebSockets Verification
+- **Inspection Result:** There is **NO Socket.IO**, **NO WebSocket**, and **NO Server-Sent Events (SSE)** library installed or initialized in the repository.
+- Grep queries across all JavaScript files found zero instances of `socket.io`, `ws`, or `websocket`.
+- All updates, alerts, and state changes are currently **pull-based / request-driven REST calls**.
+- The mobile application must rely on periodic polling, focus-based refetching, or user-triggered refreshes until a notification/WebSocket service is built.
+
+---
+
+## 2. Local Development, Environment & Startup
+
+### 2.1 Verified Startup Commands
+
+#### Backend (Server)
+```bash
+# 1. Navigate to server directory
+cd server
+
+# 2. Install dependencies
+npm install
+
+# 3. Create .env from template (configure MONGO_URI, JWT secrets)
+cp .env.example .env
+
+# 4. Start backend in development mode (hot reload via nodemon)
+npm run dev
+
+# Alternative: Start in standard production mode
+npm start
+```
+
+#### Web Frontend (Client)
+```bash
+# 1. Navigate to client directory
+cd client
+
+# 2. Install dependencies
+npm install
+
+# 3. Start local Vite development server (port 5173)
+npm run dev
+
+# 4. Run frontend linter
+npm run lint
+
+# 5. Build production bundle
+npm run build
+```
+
+#### Running Backend Automated Tests
+The repository contains 10 comprehensive test suites covering all backend modules:
+```bash
+cd server
+
+# Run standard auth test script configured in package.json
+npm test
+
+# Run individual domain test suites directly with Node:
+node test-auth.js                  # Authentication & token rotation
+node test-care-circle.js           # Circle creation, recipient, member access
+node test-invitations.js           # Invitations, SHA-256 tokens, acceptance
+node test-care-tasks.js            # Task creation, workload, completion timeline
+node test-medications.js           # Meds, daily schedule, dose logging, stock
+node test-care-notes.js            # Shift handovers, pinning, vitals snapshot
+node test-care-documents.js        # Vault link mode, privacy levels, audit log
+node test-care-documents-s3.js     # Multipart upload, SSE-KMS, presigned URLs
+node test-health-tracker.js        # Vitals, symptoms, baseline thresholds, brief
+node test-rbac.js                  # 6-role permission matrix & security boundaries
+```
+
+### 2.2 Ports and Environment Variables
+
+#### Actual Local Ports
+- **Backend Listener:** `5000` (configurable via `PORT` in `.env`)
+- **Web Frontend:** `5173` (configured in `client/vite.config.js`)
+- **Vite Proxy:** Forwards all `http://localhost:5173/api/*` requests to `http://127.0.0.1:5000/api/*`
+
+#### Backend Environment Variables (`server/.env`)
+| Variable | Default / Verified Value | Description / Mobile Impact |
+|---|---|---|
+| `PORT` | `5000` | Port on which the Express HTTP server listens |
+| `NODE_ENV` | `development` | Set to `production` in staging/live environments |
+| `MONGO_URI` | *Required* | MongoDB connection string (e.g. Atlas or local `mongodb://localhost:27017/careos`) |
+| `JWT_ACCESS_SECRET` | *Required* | High-entropy secret for signing short-lived access JWTs |
+| `JWT_REFRESH_SECRET`| *Required* | Independent secret for signing long-lived refresh JWTs |
+| `ACCESS_TOKEN_EXPIRES_IN` | `15m` | Lifetime of access tokens (`15m` by default) |
+| `REFRESH_TOKEN_EXPIRES_IN`| `7d` | Lifetime of refresh tokens (`7d` by default) |
+| `CLIENT_URL` | `http://localhost:5173` | Allowed origin for web browser CORS |
+| `INVITATION_EXPIRES_IN_HOURS` | `48` | Lifetime of single-use invitation tokens |
+| `AWS_REGION` | `ap-south-1` | AWS S3 region for document storage |
+| `S3_DOCUMENT_BUCKET` | *Optional* | Name of private S3 bucket for documents |
+| `KMS_KEY_ID` | *Optional* | KMS key ID/ARN for S3 SSE-KMS encryption |
+| `MAX_DOCUMENT_FILE_SIZE_MB` | `15` | Maximum upload size in MB (defaults to 15MB) |
+| `PRESIGNED_URL_EXPIRES_SECONDS` | `300` | Standard download link expiry (5 minutes) |
+| `EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS` | `900` | Emergency document download link expiry (15 minutes) |
+| `USE_MOCK_S3` | `false` | When `true`, S3 uploads and presigned URLs run in local simulation mode |
+
+#### Frontend Environment Variables (`client/.env`)
+| Variable | Default Value | Description |
+|---|---|---|
+| `VITE_API_URL` | *(empty)* | Optional absolute URL. When blank, Vite dev proxy routes `/api` to port 5000 |
+
+### 2.3 Health Check and Server Verification
+To confirm that the backend is running and connected to MongoDB:
+
+- **Root Ping:**
+  ```http
+  GET http://localhost:5000/
+  ```
+  Response (200 OK):
+  ```json
+  {
+    "success": true,
+    "message": "CareOS Backend API is running.",
+    "version": "1.0.0"
+  }
+  ```
+
+- **Database Health Check:**
+  ```http
+  GET http://localhost:5000/api/health
+  ```
+  Response (200 OK):
+  ```json
+  {
+    "success": true,
+    "status": "healthy",
+    "database": "connected",
+    "timestamp": "2026-10-16T10:30:00.000Z"
+  }
+  ```
+  *(If MongoDB is down or unreachable, `database` returns `"disconnected"`).*
+
+---
+
+## 3. Authentication and Authorization Architecture
+
+### 3.1 Authentication Mechanism
+CareOS implements standard stateless JSON Web Tokens (JWT) with database-backed refresh token rotation:
+1. **Access Token:**
+   - Short-lived (15 minutes).
+   - Signed using `JWT_ACCESS_SECRET`.
+   - Payload contains:
+     ```json
+     {
+       "sub": "670f2a1b9c3d4e0012ab34cd",
+       "email": "user@example.com",
+       "jti": "550e8400-e29b-41d4-a716-446655440000",
+       "type": "access",
+       "iat": 1729074600,
+       "exp": 1729075500
+     }
+     ```
+   - **Important:** Sensitive user data and care circle roles are **omitted** from the token payload to keep tokens compact and prevent stale role claims.
+2. **Refresh Token:**
+   - Long-lived (7 days).
+   - Signed using `JWT_REFRESH_SECRET`.
+   - Payload contains `sub`, `jti` nonce, and `type: "refresh"`.
+   - Stored in the `RefreshToken` collection in MongoDB with a TTL index on `expiresAt`.
+
+### 3.2 Token Header Format
+Every protected endpoint requires the access token in the standard HTTP `Authorization` header:
+```http
+Authorization: Bearer <access_token>
+```
+If missing or malformed, the server returns `401 Unauthorized` (`code: "AUTH_TOKEN_MISSING"`).
+
+### 3.3 Token Refresh & Rotation Flow
+Mobile apps must implement refresh token rotation:
+1. Client sends `POST /api/auth/refresh` with body:
+   ```json
+   { "refreshToken": "<existing_refresh_token>" }
+   ```
+2. The server verifies the token signature, checks that it exists in the database, has not expired, and has `revoked: false`.
+3. The server generates a **brand-new access token and refresh token pair**.
+4. The used refresh token is marked as `revoked: true, revokedAt: Date.now(), replacedByToken: <new_refresh_token>`.
+5. **Replay Detection:** If a token that has already been revoked is submitted to `/api/auth/refresh`, the server detects token theft/reuse, revokes **all** active sessions for that user (`code: "TOKEN_REUSE_DETECTED"`), and rejects the request with a `401 Unauthorized`.
+6. **Lost-reply grace window:** If the *same* rotated token is sent again within `REFRESH_REUSE_GRACE_SECONDS` (default 120 s) and its replacement has **not been used yet**, the server returns that same replacement (200) instead of reuse detection. This covers a phone whose refresh reply was lost on a weak network. Two simultaneous refreshes with one token also both get the same new token. Once the replacement has been used, or after the window, step 5 applies. Logged-out tokens never get the grace.
+
+### 3.4 Decoupled RBAC and Circle Scoping
+CareOS enforces a decoupled identity model:
+- `User` represents login identity (name, email, password, profile photo).
+- `CareCircleMember` defines the user's role and status inside a specific `CareCircle`.
+- A single user can belong to multiple circles with completely different roles (e.g. `MAIN_CARETAKER` in Circle A, `FAMILY_MEMBER` in Circle B, `PAID_DOCTOR` in Circle C).
+
+#### The Six CareOS Roles
+| Role Constant | Display Name | Permissions & Scope |
+|---|---|---|
+| `MAIN_CARETAKER` | Main Caretaker | Full circle admin. Creates circle, invites members, manages meds, tasks, notes, documents, baselines, revokes access. |
+| `SUB_CARETAKER` | Sub Caretaker | Circle co-admin. Manages meds, tasks, notes, documents, baselines. Cannot invite or remove members. |
+| `FAMILY_MEMBER` | Family Member | Relative/contributor. Can view dashboard, log notes, complete assigned tasks, record doses, view family documents. |
+| `CARE_RECEIVER` | Care Receiver | Patient/Elder. View-only access to schedule, notes, and tasks. |
+| `PAID_DOCTOR` | Paid Doctor | Clinical clinician. Can manage prescriptions, adjust clinical baselines, review doctor's brief, view clinical documents. |
+| `PAID_CARETAKER`| Paid Caretaker | Shift nurse/attendant. Can log shift notes, acknowledge handovers, record vital signs, mark tasks completed, log administered doses. |
+
+#### Route Authorization Middleware
+Protected routes execute a layered authorization pipeline:
+1. `authenticate`: Verifies JWT access token, checks `user.accountStatus === 'active'`, and attaches `req.user` and `req.userId`.
+2. `circleIdParamValidationRules`: Validates that `:circleId` is a 24-character hexadecimal MongoDB ObjectId.
+3. `verifyCircleMembership`: Verifies that `CareCircle` exists, is not archived, and that `req.userId` has an active `CareCircleMember` record in that circle. Attaches `req.careCircle`, `req.circleMembership`, and `req.userCircleRole`.
+4. `requireCircleRole(...roles)`: Verifies that `req.userCircleRole` is in the allowed whitelist (e.g. `MEDICATION_MANAGER_ROLES`, `BASELINE_MANAGER_ROLES`). Returns `403 Forbidden` if unauthorized.
+
+### 3.5 Mobile Token Lifecycle & Error Recovery Rules
+The mobile app must implement the following behavior in its networking client (e.g., Axios interceptor or fetch wrapper):
+1. **Storage:** Store `accessToken` and `refreshToken` in **`expo-secure-store`** (encrypted keychain / keystore), never in unencrypted AsyncStorage.
+2. **On 401 Response:**
+   - Inspect `response.data.code`.
+   - If `AUTH_TOKEN_EXPIRED`, pause pending network calls.
+   - Send `POST /api/auth/refresh` with the stored `refreshToken`.
+   - If successful, save the new `accessToken` and `refreshToken`, then replay the failed request.
+   - If refresh fails or returns `401` / `TOKEN_REUSE_DETECTED` / `REFRESH_TOKEN_EXPIRED`, immediately wipe stored tokens from `expo-secure-store`, reset local state, and navigate the user to the Login screen.
+3. **On 403 Response (`code: "FORBIDDEN"` or `"DOCUMENT_ACCESS_RESTRICTED"`):**
+   - Do **not** trigger token refresh.
+   - Display a user-facing banner or modal indicating insufficient permissions for the user's role in the active circle.
+
+---
+
+### Validation errors
+
+Every `400` from request validation now has a stable code and the first bad field:
+`{ success: false, message: "Validation failed", code: "VALIDATION_ERROR", field: "careRecipient.emergencyContact.phone", errors: [{ field, message }] }`.
+Apps should show a translated message based on `code` / `field`, never `message`.
+
+## 4. Complete API Endpoint Inventory
+
+The backend implements **70 distinct endpoints**. Below is the complete catalog grouped by module.
+
+### 4.1 System & Health Checks
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response (200/201) | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `GET` | `/` | Public | None | None | `{ success: true, message, version }` | None | Ready (Connectivity test) |
+| `GET` | `/api/health` | Public | None | None | `{ success: true, status: "healthy", database: "connected", timestamp }` | None | Ready (Health monitoring) |
+
+### 4.2 Authentication & User Profile (`/api/auth`)
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | None | Body: `{ name, email, password, phone?, profilePhoto? }` | 201 Created: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 409 (`USER_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/auth/login` | Public | None | Body: `{ email, password }` | 200 OK: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 401 (`INVALID_CREDENTIALS`), 403 (`ACCOUNT_INACTIVE`) | Ready |
+| `POST` | `/api/auth/refresh` | Public | None | Body: `{ refreshToken }` | 200 OK: `{ success: true, data: { tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (`REFRESH_TOKEN_REQUIRED`), 401 (`REFRESH_TOKEN_INVALID`, `REFRESH_TOKEN_NOT_FOUND`, `TOKEN_REUSE_DETECTED`, `REFRESH_TOKEN_EXPIRED`) | Ready |
+| `POST` | `/api/auth/logout` | Optional | Any | Body: `{ refreshToken? }` | 200 OK: `{ success: true, message: "Logged out successfully." }` | 400 (validation) | Ready |
+| `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
+
+### 4.3 Care Circles & Onboarding (`/api/care-circles`)
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles` | Bearer | Authenticated User | Body: `{ name, recipient: { fullName, dateOfBirth?, gender?, bloodGroup?, knownConditions?, allergies?, emergencyContact?, profilePhoto? } }` | 201 Created: `{ success: true, data: { careCircle, careRecipient, membership } }` | 400 (validation), 401 | Ready (Circle onboarding wizard) |
+| `GET` | `/api/care-circles` | Bearer | Authenticated User | None | 200 OK: `{ success: true, count, data: [{ id, name, status, role, membershipStatus, joinedAt, careRecipient }] }` | 401 | Ready (Circle list / switcher) |
+| `GET` | `/api/care-circles/:circleId` | Bearer | Active Circle Member | Params: `circleId` | 200 OK: `{ success: true, data: { careCircle, currentUserRole, members: [{ id, role, membershipStatus, joinedAt, user }] } }` | 400 (invalid ID), 403 (`FORBIDDEN`), 404 (`CIRCLE_NOT_FOUND`) | Ready |
+| `PATCH` | `/api/care-circles/:circleId` | Bearer | `MAIN_CARETAKER`, `SUB_CARETAKER` | Body (all optional, at least one of `name` / `recipient`): `{ name?, recipient?: { fullName?, dateOfBirth?, gender?, bloodGroup?, knownConditions?, allergies?, emergencyContact?: { name?, relationship?, phone? } } }`. Only sent fields change; `null`/`""` clears an optional field; `emergencyContact` is merged per field (`emergencyContact: null` clears it); lists are trimmed and de-duplicated. | 200 OK: `{ success: true, data: { careCircle, careRecipient } }` | 400 (validation; future DOB rejected), 403 (`FORBIDDEN`), 404 (`CIRCLE_NOT_FOUND`) | Ready (Edit patient / emergency contact) |
+| `PATCH` | `/api/care-circles/:circleId/members/:memberId` | Bearer | `MAIN_CARETAKER` | Params: `memberId` (membership `id` from the members list)<br>Body: `{ role }` — one of `SUB_CARETAKER`, `FAMILY_MEMBER`, `CARE_RECEIVER`, `PAID_DOCTOR`, `PAID_CARETAKER` | 200 OK: `{ success: true, data: { member: { id, role, membershipStatus, joinedAt, user } } }` | 400 (validation, `CANNOT_MODIFY_SELF`), 403 (`FORBIDDEN`, `CANNOT_MODIFY_MAIN_CARETAKER`), 404 (`MEMBER_NOT_FOUND`) | Ready (Change member role) |
+| `DELETE` | `/api/care-circles/:circleId/members/:memberId` | Bearer | `MAIN_CARETAKER` | Params: `memberId` | 200 OK: `{ success: true, data: { memberId } }`. Soft removal: membership becomes `INACTIVE` (access lost at once; past records keep their author). Re-inviting the same email later reactivates the membership with the new role. | 400 (`CANNOT_MODIFY_SELF`), 403 (`FORBIDDEN`, `CANNOT_MODIFY_MAIN_CARETAKER`), 404 (`MEMBER_NOT_FOUND`) | Ready (Remove member) |
+
+### 4.4 Care Circle Invitations
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId`<br>Body: `{ email, role }` (`role` must be one of: `SUB_CARETAKER`, `FAMILY_MEMBER`, `PAID_DOCTOR`, `PAID_CARETAKER`) | 201 Created: `{ success: true, data: { invitation, token: "<raw_hex>", expiresAt } }` | 400 (validation), 403 (`FORBIDDEN`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
+| `GET` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId` | 200 OK: `{ success: true, count, data: [invitations] }` | 403 (`FORBIDDEN`) | Ready |
+| `DELETE`| `/api/care-circles/:circleId/invitations/:invitationId` | Bearer | `MAIN_CARETAKER` | Params: `circleId`, `invitationId` | 200 OK: `{ success: true, message }` | 400 (`INVITATION_ALREADY_USED`), 403 (`FORBIDDEN`), 404 | Ready |
+| `GET` | `/api/invitations/:token` | Public | None | Params: `token` (64 hex characters) | 200 OK: `{ success: true, data: { valid: true, circleName, email, role, inviterName, expiresAt } }` | 400 (`INVITATION_ALREADY_USED`, `INVITATION_REVOKED`, `INVITATION_EXPIRED`), 404 | Ready (Deep-link invite preview) |
+| `POST` | `/api/invitations/:token/accept` | Bearer | Authenticated User (email must match) | Params: `token` | 200 OK: `{ success: true, data: { membership, role, careCircleId } }` | 400, 403 (`INVITATION_EMAIL_MISMATCH`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/invitations/:token/accept-and-register` | Public | None | Params: `token`<br>Body: `{ name, password, phone?, profilePhoto? }` | 201 Created: `{ success: true, data: { user, membership, role, careCircleId, tokens } }` | 400, 409 (`USER_ALREADY_EXISTS`) | Ready (New user invite onboarding) |
+
+### 4.5 Care Tasks Coordination (`/api/care-circles/:circleId/tasks`)
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/tasks` | Bearer | All Members | Body: `{ title, description?, category?, priority?, dueDate, timeSlot?, exactTime?, assignedTo?, location? }` | 201 Created: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`, validation), 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/tasks` | Bearer | All Members | Query: `tab` (`today`\|`upcoming`\|`completed`), `date`, `assignedTo`, `category`, `priority`, `status`, `timeSlot`, `search`, `page`, `limit` | 200 OK: `{ success: true, count, total, data: { tasks } }` | 400, 403 | Ready (Paginated task list) |
+| `GET` | `/api/care-circles/:circleId/tasks/summary/today` | Bearer | All Members | Query: `date?` (YYYY-MM-DD) | 200 OK: `{ success: true, data: { date, summary: { totalCount, completedCount, pendingCount, cancelledCount, completionPercentage }, timeline: { morning, afternoon, evening, night, anytime } } }` | 400, 403 | Ready (Dashboard task card) |
+| `GET` | `/api/care-circles/:circleId/tasks/workload` | Bearer | All Members | None | 200 OK: `{ success: true, data: { totalActiveTasks, unassignedCount, workload: [{ userId, name, email, role, totalAssigned, pendingTasks, completedTasks, percentage }] } }` | 403 | Ready (Caregiver telemetry) |
+| `GET` | `/api/care-circles/:circleId/tasks/:taskId` | Bearer | All Members | Params: `circleId`, `taskId` | 200 OK: `{ success: true, data: { task } }` | 404 (`TASK_NOT_FOUND`) | Ready |
+| `PATCH`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | All Members | Params: `taskId`<br>Body: any updatable task fields | 200 OK: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`), 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/tasks/:taskId/status` | Bearer | All Members | Params: `taskId`<br>Body: `{ status, completionNotes? }` (`status`: `PENDING`\|`IN_PROGRESS`\|`COMPLETED`\|`CANCELLED`) | 200 OK: `{ success: true, data: { task } }` | 400, 404 | Ready (Quick completion toggle) |
+| `DELETE`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | Task Creator or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `taskId` | 200 OK: `{ success: true, data: { taskId } }` | 403 (`FORBIDDEN`), 404 | Ready |
+
+### 4.6 Medication Schedules & Dose Tracking (`/api/care-circles/:circleId/medications`)
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/medications` | Bearer | Caretakers & Doctors (`MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR`) | Body: `{ name, dosage, genericName?, form?, formDetails?, frequency?, schedule: [{ slot, time?, doseQuantity? }], instructions?, foodTiming?, prescribedBy?, startDate?, endDate?, stock: { currentQuantity, lowStockThreshold, unit, packageSize, pharmacy }, safetyProtocols? }` | 201 Created: `{ success: true, data: { medication } }` | 400 (validation), 403 (`FORBIDDEN`) | Ready |
+| `GET` | `/api/care-circles/:circleId/medications` | Bearer | All Members | Query: `status?`, `search?` | 200 OK: `{ success: true, count, data: { medications } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/medications/schedule/today` | Bearer | All Members | Query: `date?` (YYYY-MM-DD) | 200 OK: `{ success: true, data: { date, summary: { totalScheduledCount, totalCompletedCount, totalSkippedCount, pendingCount, adherenceRate }, timeline: { morning, afternoon, evening, night, as_needed } } }` | 403 | Ready (Today's med routine view) |
+| `GET` | `/api/care-circles/:circleId/medications/adherence/stats` | Bearer | All Members | None | 200 OK: `{ success: true, data: { averageAdherenceRate, streakDays, history: [{ date, scheduled, taken, skipped, percentage }] } }` | 403 | Ready (Adherence charts) |
+| `GET` | `/api/care-circles/:circleId/medications/doses/history` | Bearer | All Members | Query: `date?`, `status?`, `slot?`, `page?`, `limit?` | 200 OK: `{ success: true, count, total, data: { doses } }` | 403 | Ready (Dose audit log) |
+| `PATCH`| `/api/care-circles/:circleId/medications/doses/:doseLogId` | Bearer | All Members | Params: `doseLogId`<br>Body: `{ notes?, skipReason?, status? }`<br>Changing `status` sets `administeredBy` = caller and `administeredAt` = now; → `TAKEN` deducts stock once and clears `skipReason`; `TAKEN` → other status restores stock | 200 OK: `{ success: true, data: { doseLog } }` | 400 (`VALIDATION_ERROR`), 404 (`DOSE_LOG_NOT_FOUND`) | Ready |
+| `GET` | `/api/care-circles/:circleId/medications/:medicationId` | Bearer | All Members | Params: `medicationId` | 200 OK: `{ success: true, data: { medication, recentDoses, telemetry: { dailyDoseCount, daysRemaining, isLowStock } } }` | 404 (`MEDICATION_NOT_FOUND`) | Ready |
+| `PATCH`| `/api/care-circles/:circleId/medications/:medicationId` | Bearer | Caretakers & Doctors | Params: `medicationId`<br>Body: updated medication fields | 200 OK: `{ success: true, data: { medication } }` | 400, 403, 404 | Ready |
+| `DELETE`| `/api/care-circles/:circleId/medications/:medicationId` | Bearer | Caretakers & Doctors | Params: `medicationId` | 200 OK: `{ success: true, message: "Medication marked as discontinued successfully." }` | 403, 404 | Ready (Soft delete) |
+| `POST` | `/api/care-circles/:circleId/medications/:medicationId/doses` | Bearer | All Members | Params: `medicationId`<br>Body: `{ slot, scheduledDate?, status?, scheduledTime?, administeredAt?, quantityTaken?, notes?, skipReason? }` | 201 Created: `{ success: true, data: { doseLog, stockRemaining } }` | 400, 409 (`DOSE_ALREADY_LOGGED`), 404 | Ready (One-tap dose logger) |
+| `GET` | `/api/care-circles/:circleId/medications/:medicationId/doses` | Bearer | All Members | Params: `medicationId`<br>Query: `page?`, `limit?` | 200 OK: `{ success: true, count, total, data: { doses } }` | 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/medications/:medicationId/refill` | Bearer | Caretakers & Doctors | Params: `medicationId`<br>Body: `{ quantity, packageSize?, pharmacy? }` | 200 OK: `{ success: true, data: { medicationId, stock } }` | 400, 403, 404 | Ready |
+
+### 4.7 Care Notes & Shift Handover (`/api/care-circles/:circleId/notes`)
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/notes` | Bearer | All Members | Body: `{ title?, content, category?, shift?, noteDate?, urgency?, vitalsSnapshot?: { bpSystolic, bpDiastolic, heartRate, bloodSugar, temperature, spO2 }, dietMood?: { appetite, mood, bowelMovement } }` | 201 Created: `{ success: true, data: { note } }` | 400 (validation), 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/notes` | Bearer | All Members | Query: `category`, `shift`, `urgency`, `author`, `date`, `isPinned`, `search`, `page`, `limit` | 200 OK: `{ success: true, count, total, data: { notes } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/notes/recent/handover` | Bearer | All Members | None | 200 OK: `{ success: true, data: { note } }` | 403 | Ready (Shift banner) |
+| `GET` | `/api/care-circles/:circleId/notes/summary/daily` | Bearer | All Members | Query: `date?` (YYYY-MM-DD) | 200 OK: `{ success: true, data: { date, summary: { totalNotesCount, urgentNotesCount, handoverCount, vitalsLoggedCount, latestVitals } } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/notes/:noteId` | Bearer | All Members | Params: `noteId` | 200 OK: `{ success: true, data: { note } }` | 404 (`NOTE_NOT_FOUND`) | Ready |
+| `PATCH`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId`<br>Body: updatable note fields | 200 OK: `{ success: true, data: { note } }` | 403 (`FORBIDDEN`), 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/notes/:noteId/pin` | Bearer | `MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR` | Params: `noteId`<br>Body: `{ isPinned: boolean }` | 200 OK: `{ success: true, data: { note } }` | 400, 403 (`FORBIDDEN`), 404 | Ready |
+| `POST` | `/api/care-circles/:circleId/notes/:noteId/acknowledge` | Bearer | All Members | Params: `noteId` | 200 OK: `{ success: true, data: { note } }` | 404 (`NOTE_NOT_FOUND`) | Ready (Shift acknowledgement) |
+| `DELETE`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId` | 200 OK: `{ success: true, data: { noteId } }` | 403 (`FORBIDDEN`), 404 | Ready |
+
+### 4.8 Document Vault (`/api/care-circles/:circleId/documents`)
+| Method | URL Path | Auth | Roles / Privacy | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/documents/upload` | Bearer | All Members | `multipart/form-data`: `file` (binary), `title`, `description?`, `category?`, `privacyLevel?`, `documentNumber?`, `issuedDate?`, `expiryDate?`, `isEmergencyAccessible?`, `version?` | 201 Created: `{ success: true, data: { document } }` | 400 (`FILE_REQUIRED`, `FILE_TOO_LARGE`, `DANGEROUS_FILE_TYPE`, `CORRUPTED_OR_DISGUISED_FILE`, `INVALID_PRIVACY_COMBINATION`), 403 | Partially Implemented (Requires S3 bucket or `USE_MOCK_S3=true`) |
+| `POST` | `/api/care-circles/:circleId/documents` | Bearer | All Members | JSON: `{ title, fileUrl, category?, privacyLevel?, description?, fileName?, fileType?, fileSizeBytes?, documentNumber?, issuedDate?, expiryDate?, isEmergencyAccessible?, tags?, version? }` | 201 Created: `{ success: true, data: { document } }` | 400 (`INVALID_PRIVACY_COMBINATION`), 403 | Ready (External Link / Reference mode) |
+| `GET` | `/api/care-circles/:circleId/documents` | Bearer | Role-filtered (Strict PERSONAL check) | Query: `category`, `privacyLevel`, `isEmergency`, `search`, `page`, `limit` | 200 OK: `{ success: true, count, total, data: { documents } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/documents/emergency` | Bearer | All Members (Excludes non-uploader PERSONAL) | None | 200 OK: `{ success: true, count, data: { documents } }` | 403 | Ready (Emergency SOS vault card) |
+| `GET` | `/api/care-circles/:circleId/documents/expiring` | Bearer | All Members | Query: `daysAhead?` (default 30) | 200 OK: `{ success: true, data: { expiringCount, expiredCount, expiringDocuments, expiredDocuments } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/documents/:docId` | Bearer | Role permission or Uploader | Params: `docId` | 200 OK: `{ success: true, data: { document } }` *(automatically appends VIEW action to auditLogs)* | 403 (`DOCUMENT_ACCESS_RESTRICTED`), 404 | Ready |
+| `GET` | `/api/care-circles/:circleId/documents/:docId/download` | Bearer | Role permission or Uploader | Params: `docId`<br>Query: `inline?` (`true` for in-app preview) | 200 OK: `{ success: true, data: { downloadUrl, fileName, expiresInSeconds, expiresAt, isInline } }` | 403 (`DOCUMENT_ACCESS_RESTRICTED`, `DOCUMENT_QUARANTINED`), 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/documents/:docId` | Bearer | Uploader or `MAIN_CARETAKER` / `SUB_CARETAKER` (Non-PERSONAL) | Params: `docId`<br>Body: metadata updates | 200 OK: `{ success: true, data: { document } }` | 400, 403 (`DOCUMENT_PERSONAL_EDIT_RESTRICTED`), 404 | Ready |
+| `DELETE`| `/api/care-circles/:circleId/documents/:docId` | Bearer | Uploader or `MAIN_CARETAKER` / `SUB_CARETAKER` (Non-PERSONAL) | Params: `docId` | 200 OK: `{ success: true, data: { docId } }` | 403 (`DOCUMENT_PERSONAL_DELETE_RESTRICTED`), 404 | Ready |
+| `GET` | `/api/care-circles/:circleId/documents/:docId/audit-logs` | Bearer | Caretakers (`MAIN_CARETAKER`, `SUB_CARETAKER`) or Uploader for PERSONAL | Params: `docId` | 200 OK: `{ success: true, data: { docId, title, auditLogs: [{ user, action, performedAt, details }] } }` | 403, 404 | Ready |
+
+### 4.9 Health & Symptom Tracker (`/api/care-circles/:circleId/health`)
+*Note: This entire module is fully functional on the backend with production models, automated deviation detection, and clinical baselines, despite being a placeholder in the web frontend.*
+
+| Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/api/care-circles/:circleId/health/vitals` | Bearer | All Members | Body: `{ vitalType, recordedAt?, measurements: { systolic?, diastolic?, pulse?, sugarLevel?, mealContext?, bpm?, spO2?, temperature?, temperatureUnit?, weight?, weightUnit?, respiratoryRate? }, notes?, deviceSource? }` | 201 Created: `{ success: true, data: { reading, alert: { isAbnormal, alertSeverity, reasons } } }` | 400 (validation of measurement ranges), 403 | Ready (Instant vital alert telemetry) |
+| `GET` | `/api/care-circles/:circleId/health/vitals` | Bearer | All Members | Query: `vitalType`, `isAbnormal`, `startDate`, `endDate`, `limit`, `page` | 200 OK: `{ success: true, count, total, data: { vitals } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/health/vitals/alerts` | Bearer | All Members | Query: `severity?` (`WARNING`\|`CRITICAL`), `limit?` | 200 OK: `{ success: true, count, data: { alerts } }` | 403 | Ready (Red-flag vital alerts) |
+| `GET` | `/api/care-circles/:circleId/health/vitals/trends` | Bearer | All Members | Query: `vitalType` (*required*), `days?` (default 30) | 200 OK: `{ success: true, data: { vitalType, days, count, baseline, stats: { min, max, avg, abnormalCount }, timeSeries: [{ date, values, isAbnormal }] } }` | 400 (`VITAL_TYPE_REQUIRED`), 403 | Ready (Biometric charts) |
+| `GET` | `/api/care-circles/:circleId/health/vitals/:vitalId` | Bearer | All Members | Params: `vitalId` | 200 OK: `{ success: true, data: { reading } }` | 404 (`VITAL_NOT_FOUND`) | Ready |
+| `PATCH`| `/api/care-circles/:circleId/health/vitals/:vitalId` | Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `vitalId`<br>Body: `{ measurements?, notes? }` | 200 OK: `{ success: true, data: { reading } }` | 400, 403, 404 | Ready |
+| `DELETE`| `/api/care-circles/:circleId/health/vitals/:vitalId` | Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `vitalId` | 200 OK: `{ success: true, data: { vitalId } }` | 403, 404 | Ready |
+| `POST` | `/api/care-circles/:circleId/health/symptoms` | Bearer | All Members | Body: `{ symptomCategory, symptomName, severity?, severityScore?, onsetTime?, durationHours?, isOngoing?, bodyLocation?, triggers?, notes? }` | 201 Created: `{ success: true, data: { symptom } }` | 400, 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/health/symptoms` | Bearer | All Members | Query: `category`, `severity`, `isOngoing`, `startDate`, `endDate`, `limit`, `page` | 200 OK: `{ success: true, count, total, data: { symptoms } }` | 403 | Ready |
+| `GET` | `/api/care-circles/:circleId/health/symptoms/:symptomId`| Bearer | All Members | Params: `symptomId` | 200 OK: `{ success: true, data: { symptom } }` | 404 (`SYMPTOM_NOT_FOUND`) | Ready |
+| `PATCH`| `/api/care-circles/:circleId/health/symptoms/:symptomId`| Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `symptomId`<br>Body: updatable symptom fields | 200 OK: `{ success: true, data: { symptom } }` | 400, 403, 404 | Ready |
+| `DELETE`| `/api/care-circles/:circleId/health/symptoms/:symptomId`| Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `symptomId` | 200 OK: `{ success: true, data: { symptomId } }` | 403, 404 | Ready |
+| `GET` | `/api/care-circles/:circleId/health/baseline` | Bearer | All Members | None | 200 OK: `{ success: true, isDefault: boolean, baseline: { bpSystolicMin, bpSystolicMax, heartRateMin, heartRateMax, bloodSugarFastingMin, ... criticalOverrides } }` | 403 | Ready |
+| `PUT` | `/api/care-circles/:circleId/health/baseline` | Bearer | Caretakers & Doctors (`MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR`) | Body: `{ bpSystolicMin?, bpSystolicMax?, heartRateMin?, ..., criticalOverrides?: {}, notes? }` | 200 OK: `{ success: true, message: "Clinical baseline updated successfully.", baseline }` | 400, 403 (`FORBIDDEN`) | Ready |
+| `GET` | `/api/care-circles/:circleId/health/doctors-brief` | Bearer | All Members | Query: `days?` (default 30) | 200 OK: `{ success: true, data: { recipient, windowDays, activeMedications, vitalsSummary, abnormalAlerts, ongoingSymptoms, recentSymptoms, adherenceRate, recentNotes, baseline } }` | 403 | Ready (Doctor consultation export) |
+
+---
+
+## 5. Data Models, Schemas & Domain Business Rules
+
+### 5.1 Entities and Relationships
+
+```
+┌────────────────┐          ┌──────────────────────┐          ┌────────────────┐
+│      User      │ 1──────* │  CareCircleMember    │ *──────1 │   CareCircle   │
+└────────────────┘          └──────────────────────┘          └────────────────┘
+         │                                                            │
+         │ 1                                                          │ 1
+         ▼ *                                                          ▼ 1
+┌────────────────┐                                            ┌────────────────┐
+│  RefreshToken  │                                            │  CareRecipient │
+└────────────────┘                                            └────────────────┘
+                                                                      │
+                    ┌─────────────────────────┬───────────────────────┼─────────────────────────┐
+                    │                         │                       │                         │
+                    ▼ *                       ▼ *                     ▼ *                       ▼ *
+            ┌───────────────┐         ┌───────────────┐       ┌───────────────┐         ┌───────────────┐
+            │   CareTask    │         │  Medication   │       │   CareNote    │         │ CareDocument  │
+            └───────────────┘         └───────────────┘       └───────────────┘         └───────────────┘
+                                              │                                                 │
+                                              ▼ *                                               ▼ *
+                                      ┌───────────────┐                                 ┌───────────────┐
+                                      │    DoseLog    │                                 │   AuditLog    │
+                                      └───────────────┘                                 └───────────────┘
+```
+
+### 5.2 Key Domain Schemas & Constraints
+
+#### 1. `User` (`server/src/models/User.js`)
+- `name`: String, required, 2-100 chars, trimmed.
+- `email`: String, required, unique, lowercase, trimmed, validated email regex, indexed.
+- `passwordHash`: String, required, `select: false` (must use `.select("+passwordHash")` during login).
+- `phone`: String, optional, null by default.
+- `profilePhoto`: String, optional URL.
+- `accountStatus`: Enum: `["active", "suspended", "pending"]`, default `"active"`.
+- `lastLoginAt`: Date.
+
+#### 2. `RefreshToken` (`server/src/models/RefreshToken.js`)
+- `token`: String, required, unique, indexed.
+- `userId`: ObjectId ref `User`, required, indexed.
+- `expiresAt`: Date, TTL index `{ expires: 0 }` (MongoDB auto-deletes expired records).
+- `revoked`: Boolean, default `false`, indexed.
+- `revokedAt`: Date.
+- `replacedByToken`: String.
+
+#### 3. `CareRecipient` (`server/src/models/CareRecipient.js`)
+- `fullName`: String, required, 2-100 chars.
+- `dateOfBirth`: Date, optional.
+- `gender`: Enum: `["male", "female", "other", "prefer_not_to_say"]`.
+- `bloodGroup`: Enum: `["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown"]`.
+- `knownConditions`: Array of strings.
+- `allergies`: Array of strings.
+- `emergencyContact`: `{ name, relationship, phone }`.
+- `profilePhoto`: String URL.
+
+#### 4. `CareCircle` (`server/src/models/CareCircle.js`)
+- `name`: String, required, 2-100 chars.
+- `careRecipient`: ObjectId ref `CareRecipient`, required, indexed.
+- `status`: Enum: `["ACTIVE", "ARCHIVED"]`, default `"ACTIVE"`.
+- `createdBy`: ObjectId ref `User`, required.
+
+#### 5. `CareCircleMember` (`server/src/models/CareCircleMember.js`)
+- `careCircle`: ObjectId ref `CareCircle`, required.
+- `user`: ObjectId ref `User`, required.
+- `role`: Enum: `["MAIN_CARETAKER", "SUB_CARETAKER", "FAMILY_MEMBER", "CARE_RECEIVER", "PAID_DOCTOR", "PAID_CARETAKER"]`.
+- `membershipStatus`: Enum: `["ACTIVE", "INACTIVE", "SUSPENDED"]`, default `"ACTIVE"`.
+- **Compound Unique Index:** `{ careCircle: 1, user: 1 }` (guarantees a user cannot have duplicate memberships in the same circle).
+
+#### 6. `CareCircleInvitation` (`server/src/models/CareCircleInvitation.js`)
+- `careCircle`: ObjectId ref `CareCircle`, required.
+- `invitedBy`: ObjectId ref `User`, required.
+- `email`: String, required, lowercase, trimmed.
+- `role`: Enum: `["SUB_CARETAKER", "FAMILY_MEMBER", "PAID_DOCTOR", "PAID_CARETAKER"]`.
+- `tokenHash`: String, SHA-256 hash of the 32-byte raw token, unique, `select: false`.
+- `expiresAt`: Date (defaults to 48 hours).
+- `status`: Enum: `["PENDING", "ACCEPTED", "EXPIRED", "REVOKED"]`, default `"PENDING"`.
+
+#### 7. `CareTask` (`server/src/models/CareTask.js`)
+- `careCircle`: ObjectId ref `CareCircle`, required, indexed.
+- `careRecipient`: ObjectId ref `CareRecipient`, required.
+- `title`: String, required, 2-200 chars.
+- `category`: Enum: `["MEDICATION", "VITALS", "MEALS", "MOBILITY", "APPOINTMENT", "ERRAND", "HYGIENE", "GENERAL"]`.
+- `priority`: Enum: `["LOW", "MEDIUM", "HIGH", "URGENT"]`.
+- `status`: Enum: `["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"]`.
+- `dueDate`: String, format `YYYY-MM-DD`, required, indexed.
+- `timeSlot`: Enum: `["morning", "afternoon", "evening", "night", "anytime"]`.
+- `exactTime`: String (e.g. `"08:00"`).
+- `assignedTo`: ObjectId ref `User` or `null` (null = shared/anyone).
+- `completedBy`: ObjectId ref `User`, set on completion.
+- `completedAt`: Date, set on completion.
+- `completionNotes`: String max 500 chars.
+
+#### 8. `Medication` & `DoseLog` (`server/src/models/Medication.js`, `DoseLog.js`)
+- **Medication:**
+  - `name`: String, required.
+  - `dosage`: String, required (e.g. `"500mg"`).
+  - `form`: Enum: `["tablet", "capsule", "syrup", "injection", "drops", "ointment", "inhaler", "powder", "other"]`.
+  - `frequency`: Enum: `["once_daily", "twice_daily", "thrice_daily", "four_times_daily", "as_needed", "every_other_day", "weekly", "custom"]`.
+  - `schedule`: Array of `{ slot: ("morning"|"afternoon"|"evening"|"night"|"as_needed"), time: "08:00", doseQuantity: 1, instructions: "Take with food" }`.
+  - `foodTiming`: Enum: `["with_meal", "before_meal", "after_meal", "empty_stomach", "no_restriction"]`.
+  - `stock`: `{ tracked: boolean, currentQuantity: number, unit: string, lowStockThreshold: number, packageSize: number, pharmacy: string }`.
+  - `status`: Enum: `["ACTIVE", "PAUSED", "DISCONTINUED"]`.
+- **DoseLog:**
+  - `medication`: ObjectId ref `Medication`, required.
+  - `scheduledDate`: String format `YYYY-MM-DD`, required.
+  - `slot`: Enum: `["morning", "afternoon", "evening", "night", "as_needed"]`.
+  - `status`: Enum: `["TAKEN", "SKIPPED", "MISSED", "RESCHEDULED"]`.
+  - `quantityTaken`: Number, default `1`.
+  - `stockDeducted`: Boolean.
+  - **Compound Unique Index:** `{ medication: 1, scheduledDate: 1, slot: 1 }` with partial filter `{ slot: { $ne: "as_needed" } }`. Prevents double logging of the same scheduled slot on the same day.
+
+#### 9. `CareNote` (`server/src/models/CareNote.js`)
+- `author`: ObjectId ref `User`, required.
+- `category`: Enum: `["GENERAL", "HANDOVER", "VITALS_DIET", "NIGHT_ROUTINE", "INCIDENT", "MEDICATION_OBSERVATION", "DOCTOR_VISIT"]`.
+- `shift`: Enum: `["morning", "afternoon", "evening", "night", "none"]`.
+- `noteDate`: String format `YYYY-MM-DD`, required.
+- `content`: String, required, 2-3000 chars.
+- `urgency`: Enum: `["NORMAL", "IMPORTANT", "URGENT"]`.
+- `vitalsSnapshot`: Embedded numbers `{ bpSystolic, bpDiastolic, heartRate, bloodSugar, temperature, spO2 }`.
+- `dietMood`: Embedded `{ appetite: ("poor"|"fair"|"good"|"excellent"), mood: ("calm"|"happy"|"anxious"|"irritable"|"confused"|"tired"), bowelMovement: ("none"|"normal"|"loose"|"constipated") }`.
+- `acknowledgedBy`: Array of `{ user: ObjectId, acknowledgedAt: Date }`.
+- `isPinned`: Boolean.
+
+#### 10. `CareDocument` (`server/src/models/CareDocument.js`)
+- `uploadedBy`: ObjectId ref `User`, required.
+- `title`: String, required.
+- `category`: Enum: `["INSURANCE", "PRESCRIPTION", "LAB_REPORT", "DISCHARGE_SUMMARY", "GOVERNMENT_ID", "LEGAL_FINANCIAL", "OTHER"]`.
+- `privacyLevel`: Enum:
+  - `CIRCLE_WIDE`: All active circle members can access.
+  - `FAMILY_ONLY`: Accessible to `MAIN_CARETAKER`, `SUB_CARETAKER`, `FAMILY_MEMBER`, `CARE_RECEIVER`.
+  - `DOCTOR_AND_CARETAKERS`: Accessible to `MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR`.
+  - `CARETAKERS_ONLY`: Accessible to `MAIN_CARETAKER`, `SUB_CARETAKER`.
+  - `EMERGENCY_SOS`: All members can access during emergencies.
+  - `PERSONAL`: **Strictly uploader-only**. Even `MAIN_CARETAKER` cannot view, edit, or download.
+- `storageProvider`: Enum: `["S3", "EXTERNAL_URL"]`.
+- `s3Key`: Hierarchical key in bucket.
+- `isEmergencyAccessible`: Boolean (cannot be true if `privacyLevel === 'PERSONAL'`).
+- `auditLogs`: Array of `{ user, action, performedAt, details }`.
+
+#### 11. `VitalReading`, `SymptomLog`, `ClinicalBaseline`
+- **VitalReading:** Supports `BLOOD_PRESSURE` (systolic, diastolic, pulse), `BLOOD_SUGAR` (sugarLevel, mealContext), `HEART_RATE` (bpm), `OXYGEN_SATURATION` (spO2), `TEMPERATURE` (temperature, unit F/C), `WEIGHT` (weight, unit kg/lbs), `RESPIRATORY_RATE`. Automatically evaluates readings against `ClinicalBaseline` thresholds and sets `isAbnormal: true`, `alertSeverity: ("NORMAL"|"WARNING"|"CRITICAL")`, and `abnormalReasons: []`.
+- **SymptomLog:** Categories: `PAIN`, `DIZZINESS`, `FATIGUE`, `NAUSEA`, `BREATHING_DIFFICULTY`, `FEVER`, `HEADACHE`, `DIGESTIVE_ISSUE`, `MOOD_ALTERATION`, `INSOMNIA`, `CONFUSION`, `MOBILITY_ISSUE`, `OTHER`. Severity: `MILD`, `MODERATE`, `SEVERE`, `CRITICAL`.
+- **ClinicalBaseline:** Circle-specific baseline thresholds for all vitals + red-line critical override limits. Unique per circle + recipient.
+
+### 5.3 Business Rules Mobile Must Preserve
+1. **Circle-Scoped Isolation:** All domain entities (`CareTask`, `Medication`, `CareNote`, `CareDocument`, `VitalReading`, `SymptomLog`) require `careCircle` in their route path (`/api/care-circles/:circleId/...`). Mobile must maintain the currently selected `circleId` in global state and attach it to all API calls.
+2. **Atomic Circle Creation:** When creating a circle, the creator is automatically assigned `MAIN_CARETAKER` inside a MongoDB transaction. Clients cannot submit or alter their initial role.
+3. **Role Enforcement on Medications:** Only `MAIN_CARETAKER`, `SUB_CARETAKER`, and `PAID_DOCTOR` can create, update, or discontinue medications, or refill stock. Any member can log a dose administration (`POST .../doses`).
+4. **Dose Idempotency & Stock:** Logging a dose as `TAKEN` automatically deducts the prescribed quantity from `stock.currentQuantity`. Re-logging the same scheduled slot on the same day is blocked with `409 DOSE_ALREADY_LOGGED`.
+5. **Document Privacy Hierarchy:** Mobile must enforce visibility according to `privacyLevel`. Documents with `PERSONAL` privacy must never be shown to anyone other than the uploader. A document cannot be both `PERSONAL` and `isEmergencyAccessible: true`.
+6. **Task Deletion Guard:** Only the user who created a task or a Caretaker (`MAIN_CARETAKER`, `SUB_CARETAKER`) can delete a task.
+7. **Clinical Baseline Editing:** Only Caretakers and Doctors can update the `ClinicalBaseline`.
+
+---
+
+## 6. Mobile Networking Requirements & Device Connectivity
+
+### 6.1 Host Reachability Matrix
+
+| Development Environment | Backend URL Scheme | Target Address | Notes |
+|---|---|---|---|
+| **Android Emulator** | `http://10.0.2.2:5000` | Loopback alias for host PC | `127.0.0.1` inside emulator refers to emulator's internal loopback. Must use `10.0.2.2`. |
+| **iOS Simulator** | `http://127.0.0.1:5000` or `http://localhost:5000` | Host PC localhost | iOS simulator shares the network stack with the macOS host. |
+| **Physical Device (Expo Go / Dev Client)** | `http://<HOST_LAN_IP>:5000` (e.g. `http://192.168.1.50:5000`) | Host PC Wi-Fi IPv4 | Phone and PC must be on the exact same Wi-Fi subnet. Windows Firewall must allow port 5000. |
+| **Staging / Production** | `https://api.careos.example.com` | Reverse Proxy / Load Balancer | HTTPS TLS 1.3 termination, valid CA certificate. |
+
+### 6.2 Host Interface Binding
+In [`server/server.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/server.js#L67), the server starts with:
+```javascript
+app.listen(PORT, () => {
+  console.log(`CareOS Backend Server running on port ${PORT}`);
+});
+```
+Because no specific host IP is passed, Node.js binds to `0.0.0.0` (all IPv4 interfaces). This means the server is already reachable over LAN and from Android emulators without requiring changes to `server.js`.
+
+### 6.3 Android Cleartext HTTP Restrictions
+Starting with Android 9 (API 28), Android blocks cleartext (`http://`) network traffic by default:
+- **Expo Configuration (`app.json`):**
+  For standalone dev builds or bare React Native, ensure cleartext traffic is enabled in your mobile app configuration during development:
+  ```json
+  {
+    "expo": {
+      "android": {
+        "usesCleartextTraffic": true
+      }
+    }
+  }
+  ```
+- Failure to configure this will cause all fetch calls to `http://10.0.2.2:5000` or LAN IPs to throw `Network request failed` without reaching the server.
+
+### 6.4 Handling File Uploads in React Native
+For binary file uploads to `/api/care-circles/:circleId/documents/upload`:
+- The backend expects `multipart/form-data` with the file attached under the field name `"file"`.
+- In React Native / Expo, construct a `FormData` object with the file URI:
+  ```typescript
+  const formData = new FormData();
+  formData.append('file', {
+    uri: fileAsset.uri,
+    name: fileAsset.name || 'document.pdf',
+    type: fileAsset.mimeType || 'application/pdf',
+  } as any);
+  formData.append('title', 'Blood Test Report');
+  formData.append('category', 'LAB_REPORT');
+  formData.append('privacyLevel', 'CIRCLE_WIDE');
+
+  const response = await fetch(`${API_BASE_URL}/api/care-circles/${circleId}/documents/upload`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      // Do NOT set Content-Type header manually; fetch will automatically generate the multipart boundary
+    },
+    body: formData,
+  });
+  ```
+
+### 6.5 Handling S3 Presigned URLs on Mobile
+- When accessing document files, call `GET /api/care-circles/:circleId/documents/:docId/download`.
+- The backend returns a temporary AWS S3 presigned URL (valid for 300 seconds).
+- Mobile apps can display this URL directly in an image component, WebView, or pass it to `expo-file-system` to download:
+  ```typescript
+  const { data } = await api.get(`/api/care-circles/${circleId}/documents/${docId}/download?inline=true`);
+  const downloadUrl = data.data.downloadUrl;
+  // Use downloadUrl directly (e.g. Image source or FileSystem.downloadAsync)
+  ```
+
+---
+
+## 7. End-to-End Request & Response Flow Examples
+
+### 7.1 Authentication Flow (Login & Refresh)
+
+#### Request: User Login
+```http
+POST /api/auth/login HTTP/1.1
+Host: 10.0.2.2:5000
+Content-Type: application/json
+
+{
+  "email": "caretaker@example.com",
+  "password": "SecurePassword123!"
+}
+```
+
+#### Response (200 OK)
+```json
+{
+  "success": true,
+  "message": "Login successful.",
+  "data": {
+    "user": {
+      "id": "670f2a1b9c3d4e0012ab34cd",
+      "name": "Rahul Sharma",
+      "email": "caretaker@example.com",
+      "phone": "+919876543210",
+      "profilePhoto": null,
+      "accountStatus": "active",
+      "lastLoginAt": "2026-10-16T05:00:00.000Z",
+      "createdAt": "2026-10-15T12:00:00.000Z",
+      "updatedAt": "2026-10-16T05:00:00.000Z"
+    },
+    "tokens": {
+      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NzBmMmExYjljM2Q0ZTAwMTJhYjM0Y2QiLCJlbWFpbCI6ImNhcmV0YWtlckBleGFtcGxlLmNvbSIsImp0aSI6ImFlMDY4Y2I2LTM4OTYtNDRhYi1hY2ZkLWVmYmE2MTgyODExOSIsInR5cGUiOiJhY2Nlc3MiLCJpYXQiOjE3MjkwNzQ2MDAsImV4cCI6MTcyOTA3NTUwMH0.SIGNATURE",
+      "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NzBmMmExYjljM2Q0ZTAwMTJhYjM0Y2QiLCJqdGkiOiJmMWRjZjQ3MS1jMGRhLTQ4MTctOGM0OS1kM2IxZjc4OGFkZmUiLCJ0eXBlIjoicmVmcmVzaCIsImlhdCI6MTcyOTA3NDYwMCwiZXhwIjoxNzI5Njc5NDAwfQ.SIGNATURE",
+      "expiresIn": "15m"
+    }
+  }
+}
+```
+
+#### Request: Token Refresh (When Access Token Expires)
+```http
+POST /api/auth/refresh HTTP/1.1
+Host: 10.0.2.2:5000
+Content-Type: application/json
+
+{
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NzBmMmExYjljM2Q0ZTAwMTJhYjM0Y2Qi..."
+}
+```
+
+#### Response (200 OK)
+```json
+{
+  "success": true,
+  "message": "Tokens refreshed successfully.",
+  "data": {
+    "tokens": {
+      "accessToken": "<new_jwt_access_token>",
+      "refreshToken": "<new_rotated_jwt_refresh_token>",
+      "expiresIn": "15m"
+    }
+  }
+}
+```
+
+---
+
+### 7.2 Fetching Care Circles & Switching Context
+
+#### Request: Get All Circles for User
+```http
+GET /api/care-circles HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+```
+
+#### Response (200 OK)
+```json
+{
+  "success": true,
+  "count": 1,
+  "data": [
+    {
+      "id": "670f2b349c3d4e0012ab34df",
+      "name": "Papa's Care Circle",
+      "status": "ACTIVE",
+      "role": "MAIN_CARETAKER",
+      "membershipStatus": "ACTIVE",
+      "joinedAt": "2026-10-15T12:05:00.000Z",
+      "createdAt": "2026-10-15T12:05:00.000Z",
+      "careRecipient": {
+        "_id": "670f2b349c3d4e0012ab34de",
+        "fullName": "Ram Sharma",
+        "dateOfBirth": "1954-05-12T00:00:00.000Z",
+        "gender": "male",
+        "bloodGroup": "O+",
+        "knownConditions": ["Hypertension", "Type 2 Diabetes"],
+        "allergies": ["Penicillin"],
+        "profilePhoto": null
+      }
+    }
+  ]
+}
+```
+
+---
+
+### 7.3 Tasks: Create & Complete Status Flow
+
+#### Request: Create a Task
+```http
+POST /api/care-circles/670f2b349c3d4e0012ab34df/tasks HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "title": "Check morning blood pressure",
+  "category": "VITALS",
+  "priority": "HIGH",
+  "dueDate": "2026-10-16",
+  "timeSlot": "morning",
+  "exactTime": "08:30",
+  "assignedTo": "670f2a1b9c3d4e0012ab34cd",
+  "location": "Living room recliner"
+}
+```
+
+#### Response (201 Created)
+```json
+{
+  "success": true,
+  "message": "Care task created successfully.",
+  "data": {
+    "task": {
+      "id": "670f30129c3d4e0012ab3501",
+      "careCircle": "670f2b349c3d4e0012ab34df",
+      "careRecipient": "670f2b349c3d4e0012ab34de",
+      "title": "Check morning blood pressure",
+      "description": null,
+      "category": "VITALS",
+      "priority": "HIGH",
+      "status": "PENDING",
+      "dueDate": "2026-10-16",
+      "timeSlot": "morning",
+      "exactTime": "08:30",
+      "assignedTo": {
+        "_id": "670f2a1b9c3d4e0012ab34cd",
+        "name": "Rahul Sharma",
+        "email": "caretaker@example.com"
+      },
+      "location": "Living room recliner",
+      "completedBy": null,
+      "completedAt": null,
+      "completionNotes": null,
+      "createdBy": {
+        "_id": "670f2a1b9c3d4e0012ab34cd",
+        "name": "Rahul Sharma",
+        "email": "caretaker@example.com"
+      },
+      "createdAt": "2026-10-16T05:30:00.000Z",
+      "updatedAt": "2026-10-16T05:30:00.000Z"
+    }
+  }
+}
+```
+
+#### Request: Mark Task as Completed
+```http
+PATCH /api/care-circles/670f2b349c3d4e0012ab34df/tasks/670f30129c3d4e0012ab3501/status HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "status": "COMPLETED",
+  "completionNotes": "BP was 126/82 mmHg, normal"
+}
+```
+
+#### Response (200 OK)
+```json
+{
+  "success": true,
+  "message": "Task status updated to COMPLETED.",
+  "data": {
+    "task": {
+      "id": "670f30129c3d4e0012ab3501",
+      "status": "COMPLETED",
+      "completedBy": {
+        "_id": "670f2a1b9c3d4e0012ab34cd",
+        "name": "Rahul Sharma",
+        "email": "caretaker@example.com"
+      },
+      "completedAt": "2026-10-16T06:00:00.000Z",
+      "completionNotes": "BP was 126/82 mmHg, normal"
+    }
+  }
+}
+```
+
+---
+
+### 7.4 Medications: Schedule View & Dose Recording Flow
+
+#### Request: Get Today's Daily Schedule
+```http
+GET /api/care-circles/670f2b349c3d4e0012ab34df/medications/schedule/today?date=2026-10-16 HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+```
+
+#### Response (200 OK)
+```json
+{
+  "success": true,
+  "data": {
+    "date": "2026-10-16",
+    "summary": {
+      "totalScheduledCount": 3,
+      "totalCompletedCount": 1,
+      "totalSkippedCount": 0,
+      "pendingCount": 2,
+      "adherenceRate": 33
+    },
+    "timeline": {
+      "morning": {
+        "slot": "morning",
+        "label": "Morning",
+        "scheduledTime": "08:00",
+        "status": "COMPLETED",
+        "items": [
+          {
+            "medicationId": "670f34009c3d4e0012ab3610",
+            "name": "Metformin",
+            "genericName": "Metformin Hydrochloride",
+            "dosage": "500mg",
+            "form": "tablet",
+            "doseQuantity": 1,
+            "scheduledTime": "08:00",
+            "instructions": "Take with breakfast",
+            "foodTiming": "with_meal",
+            "stockRemaining": 42,
+            "isLogged": true,
+            "logStatus": "TAKEN",
+            "doseLog": {
+              "_id": "670f35109c3d4e0012ab3625",
+              "status": "TAKEN",
+              "administeredAt": "2026-10-16T08:15:00.000Z",
+              "administeredBy": {
+                "_id": "670f2a1b9c3d4e0012ab34cd",
+                "name": "Rahul Sharma"
+              }
+            }
+          }
+        ]
+      },
+      "afternoon": { "slot": "afternoon", "label": "Afternoon", "items": [], "status": "EMPTY" },
+      "evening": { "slot": "evening", "label": "Evening", "items": [], "status": "EMPTY" },
+      "night": {
+        "slot": "night",
+        "label": "Night",
+        "scheduledTime": "20:30",
+        "status": "PENDING",
+        "items": [
+          {
+            "medicationId": "670f34009c3d4e0012ab3610",
+            "name": "Metformin",
+            "dosage": "500mg",
+            "doseQuantity": 1,
+            "scheduledTime": "20:30",
+            "isLogged": false,
+            "logStatus": "PENDING"
+          }
+        ]
+      },
+      "as_needed": { "slot": "as_needed", "label": "As Needed", "items": [], "status": "EMPTY" }
+    }
+  }
+}
+```
+
+#### Request: Record Dose Administration
+```http
+POST /api/care-circles/670f2b349c3d4e0012ab34df/medications/670f34009c3d4e0012ab3610/doses HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "slot": "night",
+  "scheduledDate": "2026-10-16",
+  "status": "TAKEN",
+  "quantityTaken": 1,
+  "notes": "Administered after dinner"
+}
+```
+
+#### Response (201 Created)
+```json
+{
+  "success": true,
+  "message": "Dose recorded as TAKEN successfully.",
+  "data": {
+    "doseLog": {
+      "id": "670f38509c3d4e0012ab3690",
+      "medication": {
+        "_id": "670f34009c3d4e0012ab3610",
+        "name": "Metformin",
+        "dosage": "500mg",
+        "form": "tablet"
+      },
+      "scheduledDate": "2026-10-16",
+      "slot": "night",
+      "status": "TAKEN",
+      "quantityTaken": 1,
+      "stockDeducted": true,
+      "administeredBy": {
+        "_id": "670f2a1b9c3d4e0012ab34cd",
+        "name": "Rahul Sharma"
+      },
+      "administeredAt": "2026-10-16T20:35:00.000Z"
+    },
+    "stockRemaining": 41
+  }
+}
+```
+
+---
+
+### 7.5 Health Tracker: Log Vital Sign with Automated Deviation Alert
+
+#### Request: Log Blood Pressure Reading
+```http
+POST /api/care-circles/670f2b349c3d4e0012ab34df/health/vitals HTTP/1.1
+Host: 10.0.2.2:5000
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "vitalType": "BLOOD_PRESSURE",
+  "measurements": {
+    "systolic": 182,
+    "diastolic": 104,
+    "pulse": 88
+  },
+  "notes": "Patient reported slight headache",
+  "deviceSource": "Omron M3"
+}
+```
+
+#### Response (201 Created)
+```json
+{
+  "success": true,
+  "message": "Vital reading logged successfully.",
+  "data": {
+    "reading": {
+      "id": "670f41209c3d4e0012ab3740",
+      "vitalType": "BLOOD_PRESSURE",
+      "recordedAt": "2026-10-16T09:00:00.000Z",
+      "measurements": {
+        "systolic": 182,
+        "diastolic": 104,
+        "pulse": 88
+      },
+      "isAbnormal": true,
+      "alertSeverity": "CRITICAL",
+      "abnormalReasons": [
+        "Systolic BP (182 mmHg) exceeds critical threshold (180 mmHg)"
+      ],
+      "notes": "Patient reported slight headache",
+      "deviceSource": "Omron M3"
+    },
+    "alert": {
+      "isAbnormal": true,
+      "alertSeverity": "CRITICAL",
+      "reasons": [
+        "Systolic BP (182 mmHg) exceeds critical threshold (180 mmHg)"
+      ]
+    }
+  }
+}
+```
+*(Mobile can immediately present a high-priority red alert modal advising immediate caregiver intervention).*
+
+---
+
+## 8. Feature Readiness & Known Limitations
+
+| Module / Feature | Backend Readiness Status | Evidence in Codebase | Mobile Implementation Action |
+|---|---|---|---|
+| **Authentication & Tokens** | **Ready for Integration** | [`auth.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/auth.routes.js), [`auth.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/auth.controller.js), `test-auth.js` | Implement login, register, token rotation, and Expo SecureStore persistence. |
+| **Care Circles & RBAC** | **Ready for Integration** | [`careCircle.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/careCircle.routes.js), [`circleAuth.middleware.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/middleware/circleAuth.middleware.js) | Circle picker, circle creation wizard, and role-based feature gating. |
+| **Invitations & Onboarding** | **Ready for Integration** | [`invitation.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/invitation.routes.js), [`invitation.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/invitation.controller.js) | Deep-link handling for `careos://invite/:token` or universal links. |
+| **Care Tasks & Workload** | **Ready for Integration** | [`careTask.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/careTask.routes.js), [`careTask.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/careTask.controller.js) | Task list with filters, quick status completion, today timeline view. |
+| **Medication Schedules & Doses** | **Ready for Integration** | [`medication.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/medication.routes.js), [`medication.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/medication.controller.js) | Daily schedule, 1-tap dose logger, stock level badges, adherence charts. |
+| **Care Notes & Shift Handover** | **Ready for Integration** | [`careNote.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/careNote.routes.js), [`careNote.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/careNote.controller.js) | Feed of care notes, shift handover banner, note pinning, acknowledgement. |
+| **Health Tracker (Vitals & Symptoms)** | **Ready for Integration** | [`healthTracker.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/healthTracker.routes.js), [`healthTracker.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/healthTracker.controller.js) | Full vital and symptom tracking, automatic critical alerts, doctor's brief. |
+| **Document Vault (External URL Mode)**| **Ready for Integration** | [`careDocument.routes.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/routes/careDocument.routes.js), [`careDocument.controller.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/controllers/careDocument.controller.js) | View document metadata, link references, emergency SOS documents. |
+| **Document Vault (S3 Binary Upload)** | **Partially Implemented / Requires Verification** | [`s3.util.js`](file:///c:/Users/mohan/OneDrive/Desktop/CareOs/server/src/utils/s3.util.js), `multer` memory storage | Code is complete, but requires valid AWS S3/KMS credentials or `USE_MOCK_S3=true` in local `.env`. |
+| **Push Notifications & In-App Alerts**| **Placeholder / Unavailable** | Web UI has placeholder slice (`/notifications`); no backend model or route exists. | Do not attempt to integrate notification endpoints yet. Use local device scheduling (`expo-notifications`) for pill alarms. |
+| **Real-Time Synchronization** | **Placeholder / Unavailable** | No WebSockets or Socket.IO in `server.js` or `package.json`. | Rely on REST pull/polling and React Query refetch-on-focus. |
+| **Settings Slice** | **Placeholder in Web UI** | Web UI has placeholder slice; backend supports user profile via `/api/auth/me`. | Profile view can be populated from `/api/auth/me`. |
+
+---
+
+## 9. Testing Verification & Integration Roadmap
+
+### 9.1 Verification of Backend API Contract
+Before developing each mobile feature, verify the contract by running the matching standalone test suite from `server/`:
+
+```bash
+cd server
+node test-auth.js              # Validates register, login, refresh, me
+node test-care-circle.js       # Validates circle creation, member roles
+node test-care-tasks.js        # Validates task assignment and status updates
+node test-medications.js       # Validates schedules, doses, stock deductions
+node test-care-notes.js        # Validates handovers, vitals snapshots, pinning
+node test-health-tracker.js    # Validates vital alerts, baselines, symptoms
+node test-care-documents.js    # Validates vault privacy, emergency access, audit logs
+node test-care-documents-s3.js # Validates S3 uploads (requires USE_MOCK_S3=true or AWS)
+```
+
+### 9.2 Recommended Mobile Integration Phasing
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 1: Foundation (Auth & Secure Store)                  │
+│  - Axios/Fetch wrapper with 401 refresh queue               │
+│  - expo-secure-store for accessToken & refreshToken         │
+│  - Login, Register, Logout screens                         │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 2: Care Circle Context & Onboarding                  │
+│  - Fetch circles via GET /api/care-circles                  │
+│  - Circle switcher in drawer/header                         │
+│  - Create Circle wizard with recipient details              │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 3: Daily Routine (Meds & Tasks)                      │
+│  - GET /api/care-circles/:id/medications/schedule/today     │
+│  - 1-tap dose logger (TAKEN / SKIPPED)                      │
+│  - GET /api/care-circles/:id/tasks/summary/today            │
+│  - Task checkbox status toggle (PATCH .../status)           │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 4: Care Notes & Shift Handover                       │
+│  - Feed of care notes with category & urgency filters       │
+│  - Shift handover summary card on home screen               │
+│  - Acknowledge handover button (POST .../acknowledge)       │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 5: Health & Biometrics Tracking                      │
+│  - Log Vitals modal (BP, Blood Glucose, SpO2, Heart Rate)   │
+│  - In-app alert banners for CRITICAL/WARNING deviations     │
+│  - Symptom logger with severity score                       │
+│  - Doctor's Brief consultation viewer                       │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 6: Document Vault & Emergency Access                 │
+│  - Emergency SOS documents card                             │
+│  - Presigned URL download & preview with Expo WebBrowser    │
+│  - Multipart camera/photo upload (S3 / Mock S3)             │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 7: Circle Invitations & Deep Linking                 │
+│  - Main Caretaker: Generate role-specific invitations       │
+│  - Handle universal links: careos://invite/:token           │
+│  - Accept invitation & new user onboarding screen           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 10. Summary for the Mobile Engineering Team
+
+1. **API Base URL:**
+   - Android Emulator: `http://10.0.2.2:5000`
+   - iOS Simulator: `http://127.0.0.1:5000`
+   - Physical Devices: `http://<YOUR_LAN_IP>:5000`
+2. **Authentication:**
+   - Pure JWT Bearer tokens in headers: `Authorization: Bearer <accessToken>`.
+   - Token refresh via `POST /api/auth/refresh` with `{ refreshToken }`.
+   - Tokens must be stored in `expo-secure-store`.
+3. **Multi-Tenancy:**
+   - Every domain resource is scoped by circle: `/api/care-circles/:circleId/...`.
+   - Store the selected `circleId` globally in mobile state.
+4. **Health Tracking:**
+   - Even though the web frontend currently shows a placeholder, **all backend endpoints for vitals, symptoms, baselines, and doctor's briefs are ready for mobile integration**.
+5. **No WebSockets or Push Notifications yet:**
+   - Plan mobile UI updates around React Query cache invalidation and screen focus refetching.
+   - For medication reminders, use Expo's local device notification scheduling (`expo-notifications`).

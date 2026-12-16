@@ -129,7 +129,7 @@ const checkRolePermission = (req, res, next, allowedRoles) => {
   if (allowedRoles.length > 0 && !allowedRoles.includes(req.circleMembership.role)) {
     const isMainOnly = allowedRoles.length === 1 && allowedRoles[0] === CAREOS_ROLES.MAIN_CARETAKER;
     const message = isMainOnly
-      ? "Access denied. Only the Main Caretaker can manage invitations for this Care Circle."
+      ? "Access denied. Only the Main Caretaker can do this in this Care Circle."
       : `Access denied. Role '${req.circleMembership.role}' does not have permission to perform this action.`;
 
     return res.status(403).json({
