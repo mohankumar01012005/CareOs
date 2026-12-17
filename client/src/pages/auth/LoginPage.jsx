@@ -120,7 +120,17 @@ export function LoginPage() {
           }
         />
 
-        <div className="pt-2">
+        <div className="text-right">
+          <Link
+            to="/forgot-password"
+            state={{ email: formData.email.trim() }}
+            className="inline-block py-2 text-sm font-bold text-primary hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
+        <div>
           <Button
             type="submit"
             variant="primary"

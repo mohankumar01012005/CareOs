@@ -9,6 +9,8 @@ const {
   loginValidationRules,
   refreshValidationRules,
   logoutValidationRules,
+  forgotPasswordValidationRules,
+  resetPasswordValidationRules,
 } = require("../validators/auth.validator");
 
 /**
@@ -57,6 +59,30 @@ router.post(
   logoutValidationRules,
   validate,
   authController.logout
+);
+
+/**
+ * @route   POST /api/auth/forgot-password
+ * @desc    Email a 6-digit code for setting a new password
+ * @access  Public
+ */
+router.post(
+  "/forgot-password",
+  forgotPasswordValidationRules,
+  validate,
+  authController.forgotPassword
+);
+
+/**
+ * @route   POST /api/auth/reset-password
+ * @desc    Set a new password with the emailed code, log out other devices and log in
+ * @access  Public
+ */
+router.post(
+  "/reset-password",
+  resetPasswordValidationRules,
+  validate,
+  authController.resetPassword
 );
 
 /**

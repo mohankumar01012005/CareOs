@@ -67,7 +67,18 @@ const getRefreshTokenExpiryDate = () => {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 };
 
+/**
+ * Keyed hash for a 6-digit password reset code. A plain hash of so few digits could be reversed by
+ * anyone who reads the database; this one also needs the server secret.
+ */
+const hashResetCode = (userId, code) =>
+  crypto
+    .createHmac("sha256", JWT_REFRESH_SECRET)
+    .update(`password-reset:${userId}:${code}`)
+    .digest("hex");
+
 module.exports = {
+  hashResetCode,
   generateAccessToken,
   generateRefreshToken,
   verifyAccessToken,

@@ -335,6 +335,8 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 | `POST` | `/api/auth/login` | Public | None | Body: `{ email, password }` | 200 OK: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 401 (`INVALID_CREDENTIALS`), 403 (`ACCOUNT_INACTIVE`) | Ready |
 | `POST` | `/api/auth/refresh` | Public | None | Body: `{ refreshToken }` | 200 OK: `{ success: true, data: { tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (`REFRESH_TOKEN_REQUIRED`), 401 (`REFRESH_TOKEN_INVALID`, `REFRESH_TOKEN_NOT_FOUND`, `TOKEN_REUSE_DETECTED`, `REFRESH_TOKEN_EXPIRED`) | Ready |
 | `POST` | `/api/auth/logout` | Optional | Any | Body: `{ refreshToken? }` | 200 OK: `{ success: true, message: "Logged out successfully." }` | 400 (validation) | Ready |
+| `POST` | `/api/auth/forgot-password` | Public | None | Body: `{ email }` | 200 OK: `{ success: true, data: { expiresInMinutes, resendAfterSeconds } }`. Same answer whether or not the email has an account. Emails a 6-digit code (15 min; max 1 per minute, 10 per day) | 400 (validation), 503 (`EMAIL_NOT_CONFIGURED`, `EMAIL_SEND_FAILED`) | Ready |
+| `POST` | `/api/auth/reset-password` | Public | None | Body: `{ email, code, password }` | 200 OK: same shape as login. Logs out every other device | 400 (validation; `RESET_CODE_INVALID` = wrong, expired, used, or 5 wrong tries) | Ready |
 | `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
 
 ### 4.3 Care Circles & Onboarding (`/api/care-circles`)

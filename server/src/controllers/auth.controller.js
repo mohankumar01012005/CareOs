@@ -1,11 +1,15 @@
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
+const PasswordReset = require("../models/PasswordReset");
+const { assertEmailConfigured, sendPasswordResetCode } = require("../utils/email.util");
 const {
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
   getRefreshTokenExpiryDate,
+  hashResetCode,
   ACCESS_TOKEN_EXPIRES_IN,
 } = require("../utils/token.util");
 
@@ -356,6 +360,179 @@ const logout = async (req, res, next) => {
   }
 };
 
+const RESET_CODE_MINUTES = 15;
+const RESET_MAX_ATTEMPTS = 5;
+const RESET_RESEND_WAIT_MS = 60 * 1000;
+const RESET_MAX_CODES_PER_DAY = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Reserve the right to send one code: at most one per minute and ten per day for each user.
+ * The update is atomic, so two requests at once send only one email. Returns false when not allowed.
+ */
+const claimResetSend = async (userId, codeHash) => {
+  const now = new Date();
+  // The database removes old records with a delay, so clear a finished window here.
+  await PasswordReset.deleteOne({ userId, windowEndsAt: { $lte: now } });
+  try {
+    await PasswordReset.updateOne(
+      { userId },
+      { $setOnInsert: { windowEndsAt: new Date(now.getTime() + DAY_MS) } },
+      { upsert: true }
+    );
+  } catch (error) {
+    // Another request created the record at the same moment: carry on with that one.
+    if (error.code !== 11000) throw error;
+  }
+
+  const claimed = await PasswordReset.findOneAndUpdate(
+    {
+      userId,
+      sentCount: { $lt: RESET_MAX_CODES_PER_DAY },
+      $or: [
+        { lastSentAt: null },
+        { lastSentAt: { $lte: new Date(now.getTime() - RESET_RESEND_WAIT_MS) } },
+      ],
+    },
+    {
+      $set: {
+        codeHash,
+        codeExpiresAt: new Date(now.getTime() + RESET_CODE_MINUTES * 60 * 1000),
+        attempts: 0,
+        lastSentAt: now,
+      },
+      $inc: { sentCount: 1 },
+    }
+  );
+  return Boolean(claimed);
+};
+
+/**
+ * Email a 6-digit code for setting a new password
+ * POST /api/auth/forgot-password
+ *
+ * The answer is the same whether or not the email has an account, or a code was sent a moment ago
+ * (that code still works).
+ */
+const forgotPassword = async (req, res, next) => {
+  try {
+    assertEmailConfigured();
+
+    const user = await User.findOne({ email: req.body.email.trim().toLowerCase() });
+
+    if (user && user.accountStatus === "active") {
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      const codeHash = hashResetCode(user._id, code);
+
+      if (await claimResetSend(user._id, codeHash)) {
+        try {
+          await sendPasswordResetCode({
+            to: user.email,
+            name: user.name,
+            code,
+            minutes: RESET_CODE_MINUTES,
+          });
+        } catch (error) {
+          // Nothing arrived, so let the user try again right away. The daily count stays.
+          await PasswordReset.updateOne(
+            { userId: user._id, codeHash },
+            { $set: { codeHash: null, lastSentAt: null } }
+          );
+          throw error;
+        }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "If this email has an account, a code has been sent.",
+      data: {
+        expiresInMinutes: RESET_CODE_MINUTES,
+        resendAfterSeconds: RESET_RESEND_WAIT_MS / 1000,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Set a new password with the emailed code. Logs out every other device and logs this one in.
+ * POST /api/auth/reset-password
+ */
+const resetPassword = async (req, res, next) => {
+  try {
+    const { email, code, password } = req.body;
+
+    // One answer for wrong, expired, used and unknown: the next step is always "get a new code".
+    const invalidCode = () =>
+      res.status(400).json({
+        success: false,
+        message: "This code is wrong or has expired. Please ask for a new code.",
+        code: "RESET_CODE_INVALID",
+      });
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user || user.accountStatus !== "active") return invalidCode();
+
+    // Count the guess before checking it, so many guesses at once cannot pass the limit.
+    const reset = await PasswordReset.findOneAndUpdate(
+      {
+        userId: user._id,
+        codeHash: { $ne: null },
+        codeExpiresAt: { $gt: new Date() },
+        attempts: { $lt: RESET_MAX_ATTEMPTS },
+      },
+      { $inc: { attempts: 1 } }
+    );
+    if (!reset) return invalidCode();
+
+    const given = Buffer.from(hashResetCode(user._id, code), "hex");
+    const expected = Buffer.from(reset.codeHash, "hex");
+    if (!crypto.timingSafeEqual(given, expected)) return invalidCode();
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    // Use up the code. Only one request can do this.
+    const used = await PasswordReset.updateOne(
+      { _id: reset._id, codeHash: reset.codeHash },
+      { $set: { codeHash: null } }
+    );
+    if (used.modifiedCount !== 1) return invalidCode();
+
+    const now = new Date();
+    user.passwordHash = passwordHash;
+    user.passwordChangedAt = now;
+    user.lastLoginAt = now;
+    await user.save();
+
+    // Delete, not revoke: an old phone that retries a revoked token looks like theft in refresh(),
+    // which would also end the session created below.
+    await RefreshToken.deleteMany({ userId: user._id });
+
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
+    await RefreshToken.create({
+      token: refreshToken,
+      userId: user._id,
+      expiresAt: getRefreshTokenExpiryDate(),
+      userAgent: req.headers["user-agent"] || null,
+      ipAddress: req.ip || null,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully.",
+      data: {
+        user: user.toJSON(),
+        tokens: { accessToken, refreshToken, expiresIn: ACCESS_TOKEN_EXPIRES_IN },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Get authenticated user profile
  * GET /api/auth/me
@@ -374,5 +551,7 @@ module.exports = {
   login,
   refresh,
   logout,
+  forgotPassword,
+  resetPassword,
   getMe,
 };

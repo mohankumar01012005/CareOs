@@ -67,6 +67,16 @@ const authenticate = async (req, res, next) => {
       });
     }
 
+    // Password was reset after this token was issued. "Expired" makes the app try a refresh, which
+    // fails because the old sessions are gone, so the app goes to the login screen.
+    if (user.passwordChangedAt && decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      return res.status(401).json({
+        success: false,
+        message: "Access token has expired. Please refresh your session.",
+        code: "AUTH_TOKEN_EXPIRED",
+      });
+    }
+
     req.user = user;
     req.userId = user._id;
 
