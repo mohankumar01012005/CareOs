@@ -101,12 +101,13 @@ const doseLogSchema = new mongoose.Schema(
   }
 );
 
-// Compound unique index for scheduled slots to prevent double-logging the same slot on the same day
+// One record per medicine, day and slot, even when two people tap at the same moment.
+// "as_needed" may repeat. MongoDB partial indexes do not support $ne, so the fixed slots are listed.
 doseLogSchema.index(
   { medication: 1, scheduledDate: 1, slot: 1 },
   {
     unique: true,
-    partialFilterExpression: { slot: { $ne: "as_needed" } },
+    partialFilterExpression: { slot: { $in: TIME_SLOTS.filter((slot) => slot !== "as_needed") } },
   }
 );
 

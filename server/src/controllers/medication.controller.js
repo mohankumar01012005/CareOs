@@ -302,24 +302,22 @@ const recordDose = async (req, res, next) => {
 
     const targetDate = scheduledDate || getTodayDateString();
 
-    // Prevent duplicate logs for fixed slots on the same day
-    if (slot !== "as_needed") {
-      const existingLog = await DoseLog.findOne({
-        medication: medicationId,
-        scheduledDate: targetDate,
-        slot,
+    const findExistingLog = () =>
+      DoseLog.findOne({ medication: medicationId, scheduledDate: targetDate, slot });
+    const replyAlreadyLogged = (existingLog) =>
+      res.status(409).json({
+        success: false,
+        message: `A dose record already exists for the ${slot} slot on ${targetDate}.`,
+        code: "DOSE_ALREADY_LOGGED",
+        data: {
+          existingLog,
+        },
       });
 
-      if (existingLog) {
-        return res.status(409).json({
-          success: false,
-          message: `A dose record already exists for the ${slot} slot on ${targetDate}.`,
-          code: "DOSE_ALREADY_LOGGED",
-          data: {
-            existingLog,
-          },
-        });
-      }
+    // Prevent duplicate logs for fixed slots on the same day
+    if (slot !== "as_needed") {
+      const existingLog = await findExistingLog();
+      if (existingLog) return replyAlreadyLogged(existingLog);
     }
 
     const careRecipientId =
@@ -329,16 +327,9 @@ const recordDose = async (req, res, next) => {
 
     // Determine quantity to deduct from stock
     const qty = quantityTaken !== undefined ? Number(quantityTaken) : 1;
-    let stockDeducted = false;
-
-    if (status === DOSE_STATUS.TAKEN && medication.stock && medication.stock.tracked) {
-      medication.stock.currentQuantity = Math.max(
-        0,
-        medication.stock.currentQuantity - qty
-      );
-      await medication.save();
-      stockDeducted = true;
-    }
+    const stockDeducted = Boolean(
+      status === DOSE_STATUS.TAKEN && medication.stock && medication.stock.tracked
+    );
 
     // Auto-resolve scheduled time from medication schedule if omitted
     let finalScheduledTime = scheduledTime;
@@ -363,7 +354,34 @@ const recordDose = async (req, res, next) => {
       stockDeducted,
     });
 
-    await doseLog.save();
+    try {
+      await doseLog.save();
+    } catch (error) {
+      // Someone else recorded this dose at the same moment; the unique index let only one through.
+      if (error.code === 11000) return replyAlreadyLogged(await findExistingLog());
+      throw error;
+    }
+
+    // Only after the dose is saved, so a rejected duplicate never reduces stock.
+    // Done inside the database so doses recorded at the same moment are all counted.
+    let stockRemaining = medication.stock ? medication.stock.currentQuantity : null;
+    if (stockDeducted) {
+      const updated = await Medication.findByIdAndUpdate(
+        medicationId,
+        [
+          {
+            $set: {
+              "stock.currentQuantity": {
+                $max: [0, { $subtract: ["$stock.currentQuantity", qty] }],
+              },
+            },
+          },
+        ],
+        { returnDocument: "after", updatePipeline: true }
+      );
+      if (updated) stockRemaining = updated.stock.currentQuantity;
+    }
+
     await doseLog.populate("administeredBy", "name email");
     await doseLog.populate("medication", "name dosage form");
 
@@ -372,7 +390,7 @@ const recordDose = async (req, res, next) => {
       message: `Dose recorded as ${status} successfully.`,
       data: {
         doseLog,
-        stockRemaining: medication.stock ? medication.stock.currentQuantity : null,
+        stockRemaining,
       },
     });
   } catch (error) {
