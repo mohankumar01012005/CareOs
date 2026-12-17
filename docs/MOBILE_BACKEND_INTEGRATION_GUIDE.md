@@ -339,6 +339,18 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 | `POST` | `/api/auth/reset-password` | Public | None | Body: `{ email, code, password }` | 200 OK: same shape as login. Logs out every other device | 400 (validation; `RESET_CODE_INVALID` = wrong, expired, used, or 5 wrong tries) | Ready |
 | `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
 
+### 4.2.1 Notifications (`/api/notifications`)
+All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers). The person who did the action is never notified.
+
+| Method | URL Path | Request Body | Success Response |
+|---|---|---|---|
+| `GET` | `/api/notifications` | None | `{ success: true, data: { notifications: [{ id, type, careCircle, data, readAt, createdAt }], unreadCount } }` (newest 50) |
+| `PATCH` | `/api/notifications/read` | `{ ids? }` (no ids = all) | `{ success: true, data: { updated } }` |
+| `POST` | `/api/notifications/devices` | `{ token, language: "en" \| "hi" }` (Expo push token; call on every app start) | `{ success: true }` |
+| `DELETE` | `/api/notifications/devices` | `{ token }` (on log out) | `{ success: true }` |
+
+Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text or task titles.
+
 ### 4.3 Care Circles & Onboarding (`/api/care-circles`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
 |---|---|---|---|---|---|---|---|

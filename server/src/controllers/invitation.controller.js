@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 
 const User = require("../models/User");
 const CareCircle = require("../models/CareCircle");
+const { notifyCaretakers } = require("../utils/notify.util");
 const CareCircleMember = require("../models/CareCircleMember");
 const CareCircleInvitation = require("../models/CareCircleInvitation");
 const RefreshToken = require("../models/RefreshToken");
@@ -265,6 +266,12 @@ const verifyInvitation = async (req, res, next) => {
   }
 };
 
+/** Tell the caretakers that an invited person joined. Runs after the transaction is saved. */
+const notifyJoined = async ({ careCircleId, role }, user) => {
+  const careCircle = await CareCircle.findById(careCircleId).populate("careRecipient").catch(() => null);
+  if (careCircle) await notifyCaretakers({ careCircle, actor: user, type: "MEMBER_JOINED", data: { role } });
+};
+
 /**
  * Accept invitation for an existing authenticated user
  * POST /api/invitations/:token/accept
@@ -387,6 +394,8 @@ const acceptInvitation = async (req, res, next) => {
         careCircleId: invitation.careCircle,
       };
     });
+
+    await notifyJoined(result, req.user);
 
     return res.status(200).json({
       success: true,
@@ -541,6 +550,8 @@ const acceptAndRegister = async (req, res, next) => {
         },
       };
     });
+
+    await notifyJoined(result, { _id: result.user.id, name: result.user.name });
 
     return res.status(201).json({
       success: true,

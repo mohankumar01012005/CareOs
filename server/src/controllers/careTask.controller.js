@@ -1,5 +1,6 @@
 const CareTask = require("../models/CareTask");
 const CareCircleMember = require("../models/CareCircleMember");
+const { notifyUsers } = require("../utils/notify.util");
 const {
   TASK_STATUS,
   CAREOS_ROLES,
@@ -12,6 +13,16 @@ const {
 const getTodayDateString = () => {
   return new Date().toISOString().split("T")[0];
 };
+
+/** Tell someone a task was given to them. */
+const notifyAssignee = (req, task, userId) =>
+  notifyUsers({
+    userIds: [userId],
+    careCircle: req.careCircle,
+    actor: req.user,
+    type: "TASK_ASSIGNED",
+    data: { taskId: task._id.toString(), taskTitle: task.title },
+  });
 
 /**
  * 1. Create a new care task
@@ -68,6 +79,7 @@ const createTask = async (req, res, next) => {
     });
 
     await task.save();
+    if (assignedTo) await notifyAssignee(req, task, assignedTo);
     await task.populate("assignedTo", "name email");
     await task.populate("createdBy", "name email");
 
@@ -234,6 +246,8 @@ const updateTask = async (req, res, next) => {
       }
     }
 
+    const previousAssignee = task.assignedTo ? task.assignedTo.toString() : null;
+
     const updatableFields = [
       "title",
       "description",
@@ -255,6 +269,8 @@ const updateTask = async (req, res, next) => {
     });
 
     await task.save();
+    const newAssignee = task.assignedTo ? task.assignedTo.toString() : null;
+    if (newAssignee && newAssignee !== previousAssignee) await notifyAssignee(req, task, newAssignee);
     await task.populate("assignedTo", "name email");
     await task.populate("completedBy", "name email");
     await task.populate("createdBy", "name email");

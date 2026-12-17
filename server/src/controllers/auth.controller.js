@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 const PasswordReset = require("../models/PasswordReset");
+const PushDevice = require("../models/PushDevice");
 const { assertEmailConfigured, sendPasswordResetCode } = require("../utils/email.util");
 const {
   generateAccessToken,
@@ -509,6 +510,8 @@ const resetPassword = async (req, res, next) => {
     // Delete, not revoke: an old phone that retries a revoked token looks like theft in refresh(),
     // which would also end the session created below.
     await RefreshToken.deleteMany({ userId: user._id });
+    // Logged-out phones stop getting alerts. This phone registers again after logging in.
+    await PushDevice.deleteMany({ user: user._id });
 
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken(user);

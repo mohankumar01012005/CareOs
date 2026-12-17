@@ -13,6 +13,10 @@ const {
   DOSE_STATUS,
 } = require("../constants/roles");
 const { evaluateVitalDeviation } = require("../utils/vitalDeviation.util");
+const { notifyCarers } = require("../utils/notify.util");
+
+// Old readings typed in later (e.g. from a paper diary) should not alert anyone.
+const ALERT_IF_NEWER_THAN_MS = 24 * 60 * 60 * 1000;
 
 /**
  * =====================================================================
@@ -64,6 +68,15 @@ const createVitalReading = async (req, res, next) => {
       notes: notes || null,
       deviceSource: deviceSource || "manual",
     });
+
+    if (isAbnormal && Date.now() - vitalReading.recordedAt.getTime() < ALERT_IF_NEWER_THAN_MS) {
+      await notifyCarers({
+        careCircle: req.careCircle,
+        actor: req.user,
+        type: "VITAL_ABNORMAL",
+        data: { vitalType, severity: alertSeverity },
+      });
+    }
 
     await vitalReading.populate("recordedBy", "name email fullName");
 
