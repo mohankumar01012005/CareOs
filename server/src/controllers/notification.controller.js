@@ -1,0 +1,76 @@
+const Notification = require("../models/Notification");
+const PushDevice = require("../models/PushDevice");
+const CareCircleMember = require("../models/CareCircleMember");
+const { MEMBERSHIP_STATUS } = require("../constants/roles");
+
+const LIST_LIMIT = 50;
+
+/** Only circles the user still belongs to, so a removed member stops seeing that family's news. */
+const visibleTo = async (userId) => ({
+  user: userId,
+  careCircle: {
+    $in: await CareCircleMember.distinct("careCircle", {
+      user: userId,
+      membershipStatus: MEMBERSHIP_STATUS.ACTIVE,
+    }),
+  },
+});
+
+/** GET /api/notifications */
+const getNotifications = async (req, res, next) => {
+  try {
+    const filter = await visibleTo(req.userId);
+    const [notifications, unreadCount] = await Promise.all([
+      Notification.find(filter).sort({ createdAt: -1 }).limit(LIST_LIMIT),
+      Notification.countDocuments({ ...filter, readAt: null }),
+    ]);
+    res.json({ success: true, data: { notifications, unreadCount } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** PATCH /api/notifications/read  Body: { ids?: string[] }. Without ids, marks all as read. */
+const markRead = async (req, res, next) => {
+  try {
+    const filter = { user: req.userId, readAt: null };
+    if (req.body?.ids) filter._id = { $in: req.body.ids };
+    const result = await Notification.updateMany(filter, { readAt: new Date() });
+    res.json({ success: true, data: { updated: result.modifiedCount } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** POST /api/notifications/devices  Body: { token, language }. Safe to call on every app start. */
+const registerDevice = async (req, res, next) => {
+  try {
+    const { token, language } = req.body;
+    const save = () =>
+      PushDevice.updateOne(
+        { token },
+        { $set: { user: req.userId, language, lastSeenAt: new Date() } },
+        { upsert: true }
+      );
+    // Two calls at once can both try to create the record; the second try then updates it.
+    await save().catch((error) => {
+      if (error.code === 11000) return save();
+      throw error;
+    });
+    res.json({ success: true, message: "Device registered." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** DELETE /api/notifications/devices  Body: { token }. Called on log out. */
+const removeDevice = async (req, res, next) => {
+  try {
+    await PushDevice.deleteOne({ token: req.body.token, user: req.userId });
+    res.json({ success: true, message: "Device removed." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getNotifications, markRead, registerDevice, removeDevice };

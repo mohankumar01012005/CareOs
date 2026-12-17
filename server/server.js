@@ -7,6 +7,7 @@ require("dotenv").config();
 const authRoutes = require("./src/routes/auth.routes");
 const careCircleRoutes = require("./src/routes/careCircle.routes");
 const invitationRoutes = require("./src/routes/invitation.routes");
+const notificationRoutes = require("./src/routes/notification.routes");
 const { notFoundHandler, errorHandler } = require("./src/middleware/error.middleware");
 const { connectDB } = require("./src/config/db");
 
@@ -45,6 +46,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/care-circles", careCircleRoutes);
 app.use("/api/invitations", invitationRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Error Handling Middlewares
 app.use(notFoundHandler);

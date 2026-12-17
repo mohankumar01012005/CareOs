@@ -1,4 +1,5 @@
 const CareNote = require("../models/CareNote");
+const { notifyCarers } = require("../utils/notify.util");
 const {
   CAREOS_ROLES,
   NOTE_PIN_ROLES,
@@ -11,6 +12,15 @@ const {
 const getTodayDateString = () => {
   return new Date().toISOString().split("T")[0];
 };
+
+/** Tell everyone who looks after the patient about an urgent note. */
+const notifyUrgentNote = (req, note) =>
+  notifyCarers({
+    careCircle: req.careCircle,
+    actor: req.user,
+    type: "NOTE_URGENT",
+    data: { noteId: note._id.toString() },
+  });
 
 /**
  * 1. Create a new care note / shift handover
@@ -47,6 +57,7 @@ const createNote = async (req, res, next) => {
     });
 
     await note.save();
+    if (note.urgency === "URGENT") await notifyUrgentNote(req, note);
     await note.populate("author", "name email profilePhoto");
 
     res.status(201).json({
@@ -293,6 +304,8 @@ const updateNote = async (req, res, next) => {
       "dietMood",
     ];
 
+    const wasUrgent = note.urgency === "URGENT";
+
     updatableFields.forEach((field) => {
       if (req.body[field] !== undefined) {
         note[field] = req.body[field];
@@ -300,6 +313,7 @@ const updateNote = async (req, res, next) => {
     });
 
     await note.save();
+    if (note.urgency === "URGENT" && !wasUrgent) await notifyUrgentNote(req, note);
     await note.populate("author", "name email profilePhoto");
     await note.populate("acknowledgedBy.user", "name email");
 
