@@ -43,6 +43,11 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password hash is required"],
       select: false, // Prevents accidental leak in queries unless explicitly selected
     },
+    // Set by a password reset. Access tokens issued before this moment stop working.
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     profilePhoto: {
       type: String,
       default: null,
@@ -65,6 +70,7 @@ const userSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
+        delete ret.passwordChangedAt;
         return ret;
       },
     },

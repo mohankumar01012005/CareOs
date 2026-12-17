@@ -13,6 +13,7 @@ import { CircleRequiredRoute } from './routes/CircleRequiredRoute';
 // Pages
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage';
 import { CreateCirclePage } from './pages/onboarding/CreateCirclePage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -43,6 +44,14 @@ export default function App() {
           element={
             <GuestRoute>
               <RegisterPage />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestRoute>
+              <ForgotPasswordPage />
             </GuestRoute>
           }
         />

@@ -58,7 +58,39 @@ const logoutValidationRules = [
     .withMessage("Refresh token cannot be empty if provided"),
 ];
 
+const emailRule = () =>
+  body("email")
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Please provide a valid email address")
+    .normalizeEmail({ gmail_remove_dots: false });
+
+const forgotPasswordValidationRules = [emailRule()];
+
+const resetPasswordValidationRules = [
+  emailRule(),
+
+  body("code")
+    .isString()
+    .withMessage("Code must be text")
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage("Code must be 6 digits"),
+
+  body("password")
+    .isString()
+    .withMessage("Password is required")
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters long")
+    .matches(/^(?=.*[A-Za-z])(?=.*\d)/)
+    .withMessage("Password must contain at least one letter and one number"),
+];
+
 module.exports = {
+  forgotPasswordValidationRules,
+  resetPasswordValidationRules,
   registerValidationRules,
   loginValidationRules,
   refreshValidationRules,

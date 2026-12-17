@@ -27,6 +27,28 @@ export const authApi = {
   },
 
   /**
+   * Email a 6-digit code for setting a new password
+   */
+  async forgotPassword(email) {
+    const response = await apiClient('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    return response.data;
+  },
+
+  /**
+   * Set a new password with the emailed code (also signs in)
+   */
+  async resetPassword({ email, code, password }) {
+    const response = await apiClient('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
+    });
+    return response.data;
+  },
+
+  /**
    * Refresh access token
    */
   async refreshToken(refreshToken) {
