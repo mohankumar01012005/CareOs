@@ -70,6 +70,7 @@ const emailInvitation = async ({ invitation, rawToken, careCircle, inviter }) =>
       circleName: careCircle.name,
       role: invitation.role,
       link: `${base}/invite/${rawToken}`,
+      logoUrl: `${base}/email-logo.png`,
       expiresAt: invitation.expiresAt,
     });
   } catch {

@@ -125,6 +125,7 @@ async function run() {
     check(text.includes("Helper") && text.includes("सहायक"), "Role in simple words, English and Hindi");
     check(text.includes("जुड़ने") && text.includes("Ramesh") === false, "Hindi text, and no patient name beyond the circle name");
     check(!html.includes("<b>") && !html.includes("<i>") && html.includes("&lt;b&gt;"), "Names are escaped in the email");
+    check(html.includes('<img src="https://careos.example.com/email-logo.png" width="48" height="48"'), "Email shows the app logo from the website");
     check(!/[\r\n]/.test(subject(mail).replace(/\r\n[ \t]/g, "")), "Subject is one line", subject(mail));
     const saved = await CareCircleInvitation.findById(r.data.invitation.id).lean();
     check(saved.emailSentAt instanceof Date, "Send time saved on the invite");
