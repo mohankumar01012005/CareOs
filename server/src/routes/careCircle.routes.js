@@ -96,6 +96,22 @@ router.patch(
 );
 
 /**
+ * @route   POST /api/care-circles/:circleId/members/:memberId/make-main
+ * @desc    Hand over: this member becomes Main Caretaker, the caller becomes Second caretaker
+ * @access  Private (Main Caretaker Only)
+ */
+router.post(
+  "/:circleId/members/:memberId/make-main",
+  authenticate,
+  circleIdParamValidationRules,
+  memberIdParamValidationRules,
+  validate,
+  verifyCircleMembership,
+  requireMainCaretaker,
+  careCircleController.makeMainCaretaker
+);
+
+/**
  * @route   DELETE /api/care-circles/:circleId/members/:memberId
  * @desc    Remove a member (soft: membership becomes INACTIVE; can be re-invited)
  * @access  Private (Main Caretaker Only)

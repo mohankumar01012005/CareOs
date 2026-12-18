@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const authController = require("../controllers/auth.controller");
+const accountController = require("../controllers/account.controller");
 const { authenticate } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
 const {
@@ -11,6 +12,8 @@ const {
   logoutValidationRules,
   forgotPasswordValidationRules,
   resetPasswordValidationRules,
+  updateProfileValidationRules,
+  deleteAccountValidationRules,
 } = require("../validators/auth.validator");
 
 /**
@@ -91,5 +94,19 @@ router.post(
  * @access  Private (Requires Bearer Access Token)
  */
 router.get("/me", authenticate, authController.getMe);
+
+/**
+ * @route   PATCH /api/auth/me
+ * @desc    Change my name and/or phone ({ name?, phone? }; phone "" or null clears it)
+ * @access  Private
+ */
+router.patch("/me", authenticate, updateProfileValidationRules, validate, accountController.updateProfile);
+
+/**
+ * @route   DELETE /api/auth/me
+ * @desc    Delete my account ({ password }). Main caretakers of shared families must hand over first.
+ * @access  Private
+ */
+router.delete("/me", authenticate, deleteAccountValidationRules, validate, accountController.deleteAccount);
 
 module.exports = router;
