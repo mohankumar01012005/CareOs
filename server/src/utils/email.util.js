@@ -90,4 +90,63 @@ const sendPasswordResetCode = ({ to, name, code, minutes }) => {
   });
 };
 
-module.exports = { assertEmailConfigured, isEmailConfigured, sendEmail, sendPasswordResetCode };
+const INVITE_ROLE_LABELS = {
+  SUB_CARETAKER: { en: "Second caretaker", hi: "दूसरे देखभालकर्ता" },
+  FAMILY_MEMBER: { en: "Family", hi: "परिवार" },
+  PAID_DOCTOR: { en: "Doctor", hi: "डॉक्टर" },
+  PAID_CARETAKER: { en: "Helper", hi: "सहायक" },
+};
+
+// Names come from users: one line, not too long (subject lines and greetings).
+const oneLine = (value, max = 60) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+
+const formatInviteDate = (date) =>
+  new Date(date).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+/** Invite to a care circle, English and Hindi together. The link is the only way in; it works once. */
+const sendInvitationEmail = ({ to, inviterName, circleName, role, link, expiresAt }) => {
+  const inviter = oneLine(inviterName) || "Your family";
+  const circle = oneLine(circleName, 80);
+  const label = INVITE_ROLE_LABELS[role] || INVITE_ROLE_LABELS.FAMILY_MEMBER;
+  const until = formatInviteDate(expiresAt);
+
+  const en = `${inviter} has invited you to help care for "${circle}" on CareOS, as ${label.en}.`;
+  const hi = `${inviter} ने आपको CareOS पर "${circle}" की देखभाल में मदद के लिए बुलाया है (${label.hi})।`;
+  const enHow = `Tap the button below to join. It works until ${until}, only once, and only with this email address.`;
+  const hiHow = `जुड़ने के लिए नीचे का बटन दबाएँ। यह ${until} तक, सिर्फ़ एक बार और सिर्फ़ इसी ईमेल से चलेगा।`;
+  const enSafe = "If you do not know this person, ignore this email.";
+  const hiSafe = "अगर आप इन्हें नहीं जानते, तो इस ईमेल को छोड़ दें।";
+
+  return sendEmail({
+    to,
+    subject: `${inviter} invited you to CareOS / CareOS पर निमंत्रण`,
+    text: `Namaste,\n\n${en}\n${hi}\n\n${enHow}\n${hiHow}\n\nJoin / जुड़ें: ${link}\n\n${enSafe}\n${hiSafe}\n\nCareOS`,
+    html: `<!DOCTYPE html>
+<html><body style="margin:0;padding:24px;background:#FBF7F0;font-family:Arial,sans-serif;color:#222;font-size:17px;line-height:1.5">
+<div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #E6DCCB;border-radius:12px;padding:24px">
+<p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#0F6B5C">CareOS</p>
+<p style="margin:0 0 16px">Namaste,</p>
+<p style="margin:0">${escapeHtml(en)}</p>
+<p style="margin:0 0 16px">${escapeHtml(hi)}</p>
+<p style="margin:0 0 20px;text-align:center"><a href="${escapeHtml(link)}" style="display:inline-block;padding:14px 28px;background:#0F6B5C;color:#fff;border-radius:12px;font-weight:bold;font-size:18px;text-decoration:none">Join / जुड़ें</a></p>
+<p style="margin:0">${escapeHtml(enHow)}</p>
+<p style="margin:0 0 16px">${escapeHtml(hiHow)}</p>
+<p style="margin:0 0 16px;font-size:14px;color:#555;word-break:break-all">${escapeHtml(link)}</p>
+<p style="margin:0;font-size:15px;color:#555">${enSafe}<br>${hiSafe}</p>
+</div></body></html>`,
+  });
+};
+
+module.exports = {
+  assertEmailConfigured,
+  isEmailConfigured,
+  sendEmail,
+  sendInvitationEmail,
+  sendPasswordResetCode,
+};

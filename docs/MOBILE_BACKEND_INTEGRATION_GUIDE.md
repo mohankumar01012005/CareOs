@@ -183,6 +183,7 @@ node test-rbac.js                  # 6-role permission matrix & security boundar
 | `REFRESH_TOKEN_EXPIRES_IN`| `7d` | Lifetime of refresh tokens (`7d` by default) |
 | `CLIENT_URL` | `http://localhost:5173` | Allowed origin for web browser CORS |
 | `INVITATION_EXPIRES_IN_HOURS` | `48` | Lifetime of single-use invitation tokens |
+| `WEB_APP_URL` | (blank) | Web address for invite links in emails (`<url>/invite/<token>`); blank = invites are not emailed |
 | `AWS_REGION` | `ap-south-1` | AWS S3 region for document storage |
 | `S3_DOCUMENT_BUCKET` | *Needed for uploads* | Name of private S3 bucket for documents. Blank → uploads return 503 `STORAGE_NOT_CONFIGURED` |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | *Needed on Vercel* | Keys of an IAM user limited to that bucket. Check the setup with `node scripts/check-s3.js` |
@@ -366,7 +367,7 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 ### 4.4 Care Circle Invitations
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId`<br>Body: `{ email, role }` (`role` must be one of: `SUB_CARETAKER`, `FAMILY_MEMBER`, `PAID_DOCTOR`, `PAID_CARETAKER`) | 201 Created: `{ success: true, data: { invitation, token: "<raw_hex>", expiresAt } }` | 400 (validation), 403 (`FORBIDDEN`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId`<br>Body: `{ email, role }` (`role` must be one of: `SUB_CARETAKER`, `FAMILY_MEMBER`, `PAID_DOCTOR`, `PAID_CARETAKER`) | 201 Created: `{ success: true, data: { invitation, token: "<raw_hex>", expiresAt, emailSent, emailStatus } }`. The invite link is also emailed (EN + HI) when `WEB_APP_URL` and SMTP are set; `emailStatus` is `SENT`, `NOT_CONFIGURED`, `LIMIT` (20 emails per circle per day) or `FAILED`. The invite is created either way. | 400 (validation), 403 (`FORBIDDEN`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
 | `GET` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId` | 200 OK: `{ success: true, count, data: [invitations] }` | 403 (`FORBIDDEN`) | Ready |
 | `DELETE`| `/api/care-circles/:circleId/invitations/:invitationId` | Bearer | `MAIN_CARETAKER` | Params: `circleId`, `invitationId` | 200 OK: `{ success: true, message }` | 400 (`INVITATION_ALREADY_USED`), 403 (`FORBIDDEN`), 404 | Ready |
 | `GET` | `/api/invitations/:token` | Public | None | Params: `token` (64 hex characters) | 200 OK: `{ success: true, data: { valid: true, circleName, email, role, inviterName, expiresAt } }` | 400 (`INVITATION_ALREADY_USED`, `INVITATION_REVOKED`, `INVITATION_EXPIRED`), 404 | Ready (Deep-link invite preview) |
