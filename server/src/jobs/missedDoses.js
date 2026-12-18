@@ -52,6 +52,12 @@ const lateDoses = (medication, now) => {
   return late;
 };
 
+/** "Amlodipine 5mg" — without repeating the dose when the name already has it ("Metformin 500mg"). */
+const medicineLabel = ({ name, dosage }) => {
+  const dose = (dosage || "").trim();
+  return dose && !name.toLowerCase().includes(dose.toLowerCase()) ? `${name} ${dose}` : name;
+};
+
 const runMissedDoses = async (now = Date.now()) => {
   // The unique index is what prevents repeated alerts, so it must exist before the first one.
   await Notification.init();
@@ -84,7 +90,7 @@ const runMissedDoses = async (now = Date.now()) => {
     if (marked.has(`${medication._id}|${date}|${slot}`)) continue;
     const key = `dose|${medication.careCircle}|${date}|${time}`;
     const group = groups.get(key) || { key, circleId: medication.careCircle, time, medicines: [] };
-    group.medicines.push([medication.name, medication.dosage].filter(Boolean).join(" "));
+    group.medicines.push(medicineLabel(medication));
     groups.set(key, group);
   }
 

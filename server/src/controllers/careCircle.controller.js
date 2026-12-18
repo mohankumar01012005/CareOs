@@ -409,6 +409,50 @@ const removeMember = async (req, res, next) => {
   }
 };
 
+/**
+ * Hand over: make another member the Main Caretaker. The current one becomes Second caretaker.
+ * POST /api/care-circles/:circleId/members/:memberId/make-main
+ *
+ * Not to the patient's own phone (CARE_RECEIVER). Both changes are saved together.
+ * Authorization: MAIN_CARETAKER only (enforced in routes).
+ */
+const makeMainCaretaker = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  try {
+    const member = await findActiveMember(req, res);
+    if (!member) return;
+    if (rejectProtectedMember(req, res, member)) return;
+
+    if (member.role === CAREOS_ROLES.CARE_RECEIVER || member.user?.accountStatus !== "active") {
+      return res.status(400).json({
+        success: false,
+        message: "This person cannot be the main caretaker.",
+        code: "CANNOT_BE_MAIN_CARETAKER",
+      });
+    }
+
+    await session.withTransaction(async () => {
+      member.role = CAREOS_ROLES.MAIN_CARETAKER;
+      await member.save({ session });
+      await CareCircleMember.updateOne(
+        { _id: req.circleMembership._id },
+        { role: CAREOS_ROLES.SUB_CARETAKER },
+        { session }
+      );
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Main caretaker changed.",
+      data: { member: sanitizeMember(member), yourRole: CAREOS_ROLES.SUB_CARETAKER },
+    });
+  } catch (error) {
+    next(error);
+  } finally {
+    await session.endSession();
+  }
+};
+
 module.exports = {
   createCareCircle,
   getUserCareCircles,
@@ -416,4 +460,5 @@ module.exports = {
   updateCareCircle,
   updateMemberRole,
   removeMember,
+  makeMainCaretaker,
 };

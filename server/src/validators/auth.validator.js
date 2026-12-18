@@ -88,7 +88,33 @@ const resetPasswordValidationRules = [
     .withMessage("Password must contain at least one letter and one number"),
 ];
 
+const updateProfileValidationRules = [
+  body("name")
+    .optional()
+    .isString()
+    .withMessage("Name is required")
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage("Name must be between 2 and 100 characters"),
+
+  body("phone")
+    .optional({ nullable: true, checkFalsy: true })
+    .isString()
+    .withMessage("Please provide a valid phone number")
+    .bail()
+    .trim()
+    .isMobilePhone("any")
+    .withMessage("Please provide a valid phone number"),
+];
+
+const deleteAccountValidationRules = [
+  body("password").isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
+];
+
 module.exports = {
+  updateProfileValidationRules,
+  deleteAccountValidationRules,
   forgotPasswordValidationRules,
   resetPasswordValidationRules,
   registerValidationRules,
