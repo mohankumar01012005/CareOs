@@ -8,6 +8,7 @@ const { notifyCaretakers } = require("../utils/notify.util");
 const CareCircleMember = require("../models/CareCircleMember");
 const CareCircleInvitation = require("../models/CareCircleInvitation");
 const RefreshToken = require("../models/RefreshToken");
+const { isEmailConfigured, sendInvitationEmail } = require("../utils/email.util");
 
 const {
   CIRCLE_STATUS,
@@ -37,6 +38,46 @@ const getInvitationExpiryDate = () => {
   const hours =
     parseInt(process.env.INVITATION_EXPIRES_IN_HOURS, 10) || DEFAULT_INVITATION_EXPIRY_HOURS;
   return new Date(Date.now() + hours * 60 * 60 * 1000);
+};
+
+// Most invite emails one care circle can send in a day, so the server cannot be used to spam inboxes.
+const INVITE_EMAILS_PER_DAY = 20;
+
+/** Web page that opens an invite: WEB_APP_URL + /invite/<token>. Blank when not set. */
+const inviteLinkBase = () => {
+  const url = (process.env.WEB_APP_URL || "").trim().replace(/\/+$/, "");
+  return /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(url) ? url : "";
+};
+
+/**
+ * Email the invite link to the invited person. Never fails the invite: it can still be shared by hand.
+ * Returns SENT, NOT_CONFIGURED (no email settings or WEB_APP_URL), LIMIT or FAILED.
+ */
+const emailInvitation = async ({ invitation, rawToken, careCircle, inviter }) => {
+  const base = inviteLinkBase();
+  if (!base || !isEmailConfigured()) return "NOT_CONFIGURED";
+
+  const sentToday = await CareCircleInvitation.countDocuments({
+    careCircle: careCircle._id,
+    emailSentAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+  });
+  if (sentToday >= INVITE_EMAILS_PER_DAY) return "LIMIT";
+
+  try {
+    await sendInvitationEmail({
+      to: invitation.email,
+      inviterName: inviter?.name,
+      circleName: careCircle.name,
+      role: invitation.role,
+      link: `${base}/invite/${rawToken}`,
+      expiresAt: invitation.expiresAt,
+    });
+  } catch {
+    return "FAILED"; // the email helper already logged the reason (without the address)
+  }
+
+  await CareCircleInvitation.updateOne({ _id: invitation._id }, { emailSentAt: new Date() });
+  return "SENT";
 };
 
 /**
@@ -103,6 +144,13 @@ const createInvitation = async (req, res, next) => {
       status: INVITATION_STATUS.PENDING,
     });
 
+    const emailStatus = await emailInvitation({
+      invitation,
+      rawToken,
+      careCircle: req.careCircle,
+      inviter: req.user,
+    });
+
     return res.status(201).json({
       success: true,
       message: "Invitation created successfully.",
@@ -110,6 +158,8 @@ const createInvitation = async (req, res, next) => {
         invitation: invitation.toJSON(),
         token: rawToken, // Returned once in creation response for delivery/testing
         expiresAt,
+        emailSent: emailStatus === "SENT",
+        emailStatus,
       },
     });
   } catch (error) {

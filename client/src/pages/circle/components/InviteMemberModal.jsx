@@ -95,7 +95,9 @@ export function InviteMemberModal({
       title={createdInvite ? 'Invitation Created!' : 'Invite Care Circle Member'}
       description={
         createdInvite
-          ? 'Share the single-use invitation link with your family member, doctor, or nurse.'
+          ? createdInvite.emailSent
+            ? 'We emailed the invitation link. You can also copy it and send it yourself.'
+            : 'Share the single-use invitation link with your family member, doctor, or nurse.'
           : 'Send a role-specific invitation to collaborate in your family Care Circle.'
       }
       maxWidth="max-w-lg"
@@ -117,6 +119,12 @@ export function InviteMemberModal({
             <p className="text-xs text-on-surface leading-relaxed">
               An invitation for <strong>{createdInvite.invitation?.email}</strong> has been generated with role <strong>{ROLE_LABELS[createdInvite.invitation?.role]}</strong>.
             </p>
+            {createdInvite.emailSent && (
+              <p className="flex items-center gap-1.5 text-xs font-bold text-success">
+                <Icon name="mail" size={16} />
+                <span>Invitation emailed to {createdInvite.invitation?.email}</span>
+              </p>
+            )}
 
             {/* Copyable Link Box */}
             <div className="space-y-1.5 pt-1">

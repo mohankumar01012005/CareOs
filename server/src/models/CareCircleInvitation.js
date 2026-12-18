@@ -74,6 +74,11 @@ const careCircleInvitationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // When the invite email went out (null = not emailed). Used for the daily email limit.
+    emailSentAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -88,5 +93,7 @@ const careCircleInvitationSchema = new mongoose.Schema(
     },
   }
 );
+
+careCircleInvitationSchema.index({ careCircle: 1, emailSentAt: 1 });
 
 module.exports = mongoose.model("CareCircleInvitation", careCircleInvitationSchema);
