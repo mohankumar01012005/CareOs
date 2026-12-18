@@ -340,16 +340,18 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 | `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
 
 ### 4.2.1 Notifications (`/api/notifications`)
-All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers). The person who did the action is never notified.
+All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`). The person who did the action is never notified.
+
+`DOSE_MISSED` is made by a private Vercel job every 15 minutes (`server/api/missed-doses.mjs`, `server/src/jobs/missedDoses.js`): a dose 1 to 4 hours late with no dose record, one alert per patient and medicine time. Times are Indian time. Not sent for `weekly` / `every_other_day` / `as_needed` medicines, or when nobody in the circle recorded a dose in the last 7 days.
 
 | Method | URL Path | Request Body | Success Response |
 |---|---|---|---|
-| `GET` | `/api/notifications` | None | `{ success: true, data: { notifications: [{ id, type, careCircle, data, readAt, createdAt }], unreadCount } }` (newest 50) |
+| `GET` | `/api/notifications` | Query: `?all=1` also returns types added after the first four (`DOSE_MISSED`); only for clients that ignore types they do not know | `{ success: true, data: { notifications: [{ id, type, careCircle, data, readAt, createdAt }], unreadCount } }` (newest 50) |
 | `PATCH` | `/api/notifications/read` | `{ ids? }` (no ids = all) | `{ success: true, data: { updated } }` |
 | `POST` | `/api/notifications/devices` | `{ token, language: "en" \| "hi" }` (Expo push token; call on every app start) | `{ success: true }` |
 | `DELETE` | `/api/notifications/devices` | `{ token }` (on log out) | `{ success: true }` |
 
-Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text or task titles.
+Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text, task titles or medicine names. A `DOSE_MISSED` push has `data.type` `"MEDICINE"` (opens Medicines, also in older apps).
 
 ### 4.3 Care Circles & Onboarding (`/api/care-circles`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |

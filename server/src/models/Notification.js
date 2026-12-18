@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED"];
+const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED"];
 const KEEP_DAYS = 30;
 
 /**
@@ -22,7 +22,11 @@ const notificationSchema = new mongoose.Schema(
       vitalType: { type: String, default: null },
       severity: { type: String, default: null },
       role: { type: String, default: null },
+      medicines: { type: String, default: null },
+      time: { type: String, default: null }, // "HH:MM"
     },
+    // Set by scheduled jobs, so running twice never tells the same person twice.
+    dedupeKey: { type: String },
     readAt: { type: Date, default: null },
     createdAt: { type: Date, default: Date.now, index: { expires: KEEP_DAYS * 24 * 60 * 60 } },
   },
@@ -33,6 +37,7 @@ const notificationSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.user;
+        delete ret.dedupeKey;
         return ret;
       },
     },
@@ -40,5 +45,9 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ user: 1, createdAt: -1 });
+notificationSchema.index(
+  { dedupeKey: 1 },
+  { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("Notification", notificationSchema);

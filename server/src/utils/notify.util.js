@@ -7,11 +7,17 @@ const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constan
  * Notifications: save one entry per person, then push to their phones through Expo's push service.
  *
  * Push text goes through Expo and Google and can show on a locked phone, so it never contains
- * readings, note text or task titles. Those are only shown inside the app.
+ * readings, note text, task titles or medicine names. Those are only shown inside the app.
  */
 
 const PUSH_TIMEOUT_MS = 4000;
 const PUSH_BATCH = 100;
+
+/** "20:30" -> "8:30 PM", as the app shows it. */
+const formatClock = (time) => {
+  const [hour, minute] = time.split(":");
+  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? "PM" : "AM"}`;
+};
 
 const PUSH_TEXT = {
   en: {
@@ -19,12 +25,14 @@ const PUSH_TEXT = {
     NOTE_URGENT: ["Urgent note", (d) => `${d.actorName} wrote an urgent note about ${d.patientName}.`],
     VITAL_ABNORMAL: ["Health reading needs attention", (d) => `Please check ${d.patientName}'s new reading.`],
     MEMBER_JOINED: ["New family member", (d) => `${d.actorName} joined ${d.patientName}'s family group.`],
+    DOSE_MISSED: ["Medicine not marked as given", (d) => `${d.patientName}'s ${formatClock(d.time)} medicine is not marked as given yet. Please check.`],
   },
   hi: {
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
     NOTE_URGENT: ["ज़रूरी नोट", (d) => `${d.actorName} ने ${d.patientName} के बारे में ज़रूरी नोट लिखा है।`],
     VITAL_ABNORMAL: ["रीडिंग पर ध्यान दें", (d) => `कृपया ${d.patientName} की नई रीडिंग देखें।`],
     MEMBER_JOINED: ["परिवार में नया सदस्य", (d) => `${d.actorName} अब ${d.patientName} के परिवार समूह में हैं।`],
+    DOSE_MISSED: ["दवा दी गई या नहीं?", (d) => `${d.patientName} की ${formatClock(d.time)} की दवा अभी तक "दी गई" नहीं की गई है। कृपया देखें।`],
   },
 };
 
@@ -46,7 +54,8 @@ const sendPush = async (saved) => {
         channelId: "family",
         data: {
           id: n._id.toString(),
-          type: n.type,
+          // "MEDICINE" opens the Medicines screen, also in app versions older than this alert.
+          type: n.type === "DOSE_MISSED" ? "MEDICINE" : n.type,
           circleId: n.careCircle.toString(),
           ...(n.data.taskId && { taskId: n.data.taskId }),
         },
@@ -99,6 +108,33 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
   }
 };
 
+/**
+ * Tell the family that the medicines of one time are not marked as given. Returns how many people were told.
+ * Safe to repeat: `key` names the dose time, and each person gets one entry per key.
+ */
+const notifyDoseMissed = async ({ careCircle, key, time, medicines }) => {
+  const userIds = await activeMemberIds(careCircle._id, {
+    $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR],
+  });
+  const entries = userIds.map((user) => ({
+    user,
+    careCircle: careCircle._id,
+    type: "DOSE_MISSED",
+    dedupeKey: `${key}|${user}`,
+    data: {
+      patientName: careCircle.careRecipient?.fullName || careCircle.name,
+      time,
+      medicines: medicines.join(", "),
+    },
+  }));
+  const saved = await Notification.insertMany(entries, { ordered: false }).catch((error) => {
+    if (error.code === 11000) return error.insertedDocs || []; // the others were told before
+    throw error;
+  });
+  if (saved.length) await sendPush(saved).catch((error) => console.error("Push failed: DOSE_MISSED", error.name));
+  return saved.length;
+};
+
 const activeMemberIds = async (circleId, roleFilter) => {
   const members = await CareCircleMember.find({
     careCircle: circleId,
@@ -127,4 +163,4 @@ const notifyCaretakers = async (event) => {
   }
 };
 
-module.exports = { notifyUsers, notifyCarers, notifyCaretakers };
+module.exports = { notifyDoseMissed, notifyUsers, notifyCarers, notifyCaretakers };
