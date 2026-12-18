@@ -109,8 +109,11 @@ const formatInviteDate = (date) =>
     minute: "2-digit",
   });
 
-/** Invite to a care circle, English and Hindi together. The link is the only way in; it works once. */
-const sendInvitationEmail = ({ to, inviterName, circleName, role, link, expiresAt }) => {
+/**
+ * Invite to a care circle, English and Hindi together. The link is the only way in; it works once.
+ * logoUrl: the app logo served by the website (small PNG), shown next to "CareOS".
+ */
+const sendInvitationEmail = ({ to, inviterName, circleName, role, link, expiresAt, logoUrl }) => {
   const inviter = oneLine(inviterName) || "Your family";
   const circle = oneLine(circleName, 80);
   const label = INVITE_ROLE_LABELS[role] || INVITE_ROLE_LABELS.FAMILY_MEMBER;
@@ -130,7 +133,7 @@ const sendInvitationEmail = ({ to, inviterName, circleName, role, link, expiresA
     html: `<!DOCTYPE html>
 <html><body style="margin:0;padding:24px;background:#FBF7F0;font-family:Arial,sans-serif;color:#222;font-size:17px;line-height:1.5">
 <div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #E6DCCB;border-radius:12px;padding:24px">
-<p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#0F6B5C">CareOS</p>
+<p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#0F6B5C">${logoUrl ? `<img src="${escapeHtml(logoUrl)}" width="48" height="48" alt="" style="width:48px;height:48px;border:0;border-radius:12px;vertical-align:middle;margin-right:10px">` : ""}<span style="vertical-align:middle">CareOS</span></p>
 <p style="margin:0 0 16px">Namaste,</p>
 <p style="margin:0">${escapeHtml(en)}</p>
 <p style="margin:0 0 16px">${escapeHtml(hi)}</p>
