@@ -16,10 +16,17 @@ const visibleTo = async (userId) => ({
   },
 });
 
-/** GET /api/notifications */
+/**
+ * App versions before DOSE_MISSED stop working on a type they do not know,
+ * so newer types are only sent to apps that ask with ?all=1.
+ */
+const ORIGINAL_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED"];
+
+/** GET /api/notifications?all=1 */
 const getNotifications = async (req, res, next) => {
   try {
     const filter = await visibleTo(req.userId);
+    if (req.query.all !== "1") filter.type = { $in: ORIGINAL_TYPES };
     const [notifications, unreadCount] = await Promise.all([
       Notification.find(filter).sort({ createdAt: -1 }).limit(LIST_LIMIT),
       Notification.countDocuments({ ...filter, readAt: null }),
