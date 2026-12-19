@@ -178,6 +178,19 @@ const careNoteSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    /** Photos and voice messages. The files are in private storage; apps ask for a short-lived link. */
+    files: [
+      {
+        kind: { type: String, enum: ["PHOTO", "VOICE"], required: true },
+        s3Key: { type: String, required: true },
+        s3Bucket: { type: String, required: true },
+        mimeType: { type: String, required: true },
+        sizeBytes: { type: Number, required: true },
+        durationSeconds: { type: Number, default: null },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
     // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
     editVersion: { type: Number, default: 0 },
   },
@@ -188,6 +201,14 @@ const careNoteSchema = new mongoose.Schema(
         ret.id = ret._id;
         delete ret._id;
         delete ret.__v;
+        // Where the files are stored is not sent to phones.
+        ret.files = (ret.files || []).map((f) => ({
+          id: f._id,
+          kind: f.kind,
+          mimeType: f.mimeType,
+          sizeBytes: f.sizeBytes,
+          durationSeconds: f.durationSeconds ?? null,
+        }));
         return ret;
       },
     },

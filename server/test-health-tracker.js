@@ -962,6 +962,8 @@ async function runHealthTrackerTests() {
         brief.careRecipient.fullName === "Elderly Patient A" &&
         brief.careRecipient.knownConditions.includes("Hypertension") &&
         brief.vitalSummary?.BLOOD_PRESSURE?.count >= 3 &&
+        brief.vitalSummary.BLOOD_PRESSURE.points.length === Math.min(brief.vitalSummary.BLOOD_PRESSURE.count, 30) &&
+        brief.vitalSummary.BLOOD_PRESSURE.points.every((p, i, all) => !i || all[i - 1].recordedAt <= p.recordedAt) &&
         brief.abnormalAlerts.length >= 1 &&
         brief.medications.activeCount >= 1 &&
         brief.medications.adherenceRate === "100%" &&

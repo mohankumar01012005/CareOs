@@ -84,6 +84,12 @@ export const careNotesApi = {
     return response.data; // { noteId }
   },
 
+  /** Short-lived link to a photo or voice message of a note */
+  async getNoteFileUrl(circleId, noteId, fileId) {
+    const response = await apiClient(`/api/care-circles/${circleId}/notes/${noteId}/files/${fileId}`, { method: 'GET' });
+    return response.data.url;
+  },
+
   /**
    * Get the latest shift handover note for quick dashboard / handover display
    */

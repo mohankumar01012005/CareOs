@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const careCircleController = require("../controllers/careCircle.controller");
+const { searchCircle } = require("../controllers/search.controller");
 const invitationController = require("../controllers/invitation.controller");
 const medicationRoutes = require("./medication.routes");
 const careTaskRoutes = require("./careTask.routes");
@@ -58,6 +59,13 @@ router.use("/:circleId", trackChanges);
  * @access  Private (Circle Member Only)
  */
 router.get("/:circleId/changes", authenticate, circleIdParamValidationRules, validate, verifyCircleMembership, getChanges);
+
+/**
+ * @route   GET /api/care-circles/:circleId/search?q=
+ * @desc    One search over notes, medicines and documents
+ * @access  Private (Circle Member Only)
+ */
+router.get("/:circleId/search", authenticate, circleIdParamValidationRules, validate, verifyCircleMembership, searchCircle);
 
 /**
  * @route   GET /api/care-circles/:circleId

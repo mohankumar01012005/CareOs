@@ -10,7 +10,9 @@ import { useCareCircle } from '../../hooks/useCareCircle';
 import { useToast } from '../../hooks/useToast';
 import { DeleteAccountModal } from './DeleteAccountModal';
 import { PhoneLoginCard } from './PhoneLoginCard';
+import { PhotoCard } from './PhotoCard';
 import { SmsReminderCard } from './SmsReminderCard';
+import { WeeklyEmailCard } from './WeeklyEmailCard';
 
 /** My name and phone, the families I am in, password help, terms, and deleting my account. */
 export function SettingsPage() {
@@ -61,6 +63,8 @@ export function SettingsPage() {
     <div className="max-w-2xl space-y-6">
       <h1 className="font-serif text-3xl font-bold text-on-surface">Settings & Profile</h1>
 
+      <PhotoCard user={user} onChange={(next) => setSession(null, next)} />
+
       <Card>
         <form onSubmit={save} className="space-y-4" noValidate>
           <h2 className="text-lg font-bold">My profile</h2>
@@ -90,6 +94,7 @@ export function SettingsPage() {
 
       <PhoneLoginCard user={user} onChange={(next) => setSession(null, next)} />
       <SmsReminderCard user={user} onChange={(next) => setSession(null, next)} />
+      <WeeklyEmailCard user={user} onChange={(next) => setSession(null, next)} />
 
       <Card className="space-y-3">
         <h2 className="text-lg font-bold">My families</h2>

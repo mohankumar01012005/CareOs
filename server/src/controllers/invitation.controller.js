@@ -25,6 +25,7 @@ const {
   getRefreshTokenExpiryDate,
   ACCESS_TOKEN_EXPIRES_IN,
 } = require("../utils/token.util");
+const { webUrl } = require("../utils/webUrl.util");
 
 /**
  * Helper to compute SHA-256 hash of a raw token string
@@ -45,18 +46,12 @@ const getInvitationExpiryDate = () => {
 // Most invite emails one care circle can send in a day, so the server cannot be used to spam inboxes.
 const INVITE_EMAILS_PER_DAY = 20;
 
-/** Web page that opens an invite: WEB_APP_URL + /invite/<token>. Blank when not set. */
-const inviteLinkBase = () => {
-  const url = (process.env.WEB_APP_URL || "").trim().replace(/\/+$/, "");
-  return /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(url) ? url : "";
-};
-
 /**
  * Email the invite link to the invited person. Never fails the invite: it can still be shared by hand.
  * Returns SENT, NOT_CONFIGURED (no email settings or WEB_APP_URL), LIMIT or FAILED.
  */
 const emailInvitation = async ({ invitation, rawToken, careCircle, inviter }) => {
-  const base = inviteLinkBase();
+  const base = webUrl(); // the page that opens an invite is /invite/<token>
   if (!invitation.email || !base || !isEmailConfigured()) return "NOT_CONFIGURED";
 
   const sentToday = await CareCircleInvitation.countDocuments({

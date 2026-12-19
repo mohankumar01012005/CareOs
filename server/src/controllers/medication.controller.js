@@ -7,6 +7,7 @@ const {
   TIME_SLOTS,
 } = require("../constants/roles");
 const { claimEdit } = require("../utils/changes.util");
+const { contains } = require("../utils/search.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -91,7 +92,7 @@ const getCircleMedications = async (req, res, next) => {
     }
 
     if (search) {
-      filter.name = { $regex: search, $options: "i" };
+      filter.name = contains(search);
     }
 
     const medications = await Medication.find(filter)

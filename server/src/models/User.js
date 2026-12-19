@@ -51,6 +51,11 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Sunday's email with the numbers of the week. Off until the person turns it on.
+    weeklyEmail: {
+      type: Boolean,
+      default: false,
+    },
     // False = made with a phone number, so nobody knows a password.
     hasPassword: {
       type: Boolean,
@@ -85,6 +90,11 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
     lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    // Last time the app or website was open (kept to a few minutes). Shown to the people in the same families.
+    lastActiveAt: {
       type: Date,
       default: null,
     },

@@ -19,6 +19,7 @@ const {
   deleteFileFromS3,
 } = require("../utils/s3.util");
 const { claimEdit } = require("../utils/changes.util");
+const { contains } = require("../utils/search.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD format
@@ -48,6 +49,20 @@ const getAllowedPrivacyLevelsForRole = (userRole) => {
   }
   return allowed;
 };
+
+/** Filter: the documents of this circle that this person may see. */
+const visibleDocumentsFilter = (circleId, userRole, userId) => ({
+  careCircle: circleId,
+  isArchived: false,
+  $or: [
+    {
+      privacyLevel: {
+        $in: getAllowedPrivacyLevelsForRole(userRole).filter((lvl) => lvl !== DOCUMENT_PRIVACY_LEVELS.PERSONAL),
+      },
+    },
+    { uploadedBy: userId },
+  ],
+});
 
 /**
  * Helper to check if a user has access to a document
@@ -329,14 +344,7 @@ const getCircleDocuments = async (req, res, next) => {
       (lvl) => lvl !== DOCUMENT_PRIVACY_LEVELS.PERSONAL
     );
 
-    const filter = {
-      careCircle: circleId,
-      isArchived: false,
-      $or: [
-        { privacyLevel: { $in: allowedLevels } },
-        { uploadedBy: userId },
-      ],
-    };
+    const filter = visibleDocumentsFilter(circleId, userRole, userId);
 
     if (category) filter.category = category;
 
@@ -373,7 +381,7 @@ const getCircleDocuments = async (req, res, next) => {
     }
 
     if (search) {
-      const searchRegex = { $regex: search, $options: "i" };
+      const searchRegex = contains(search);
       const searchCondition = {
         $or: [
           { title: searchRegex },
@@ -958,4 +966,5 @@ module.exports = {
   updateDocument,
   deleteDocument,
   getDocumentAuditLogs,
+  visibleDocumentsFilter,
 };

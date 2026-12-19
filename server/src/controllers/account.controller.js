@@ -18,6 +18,7 @@ const SosAlert = require("../models/SosAlert");
 const SymptomLog = require("../models/SymptomLog");
 const VitalReading = require("../models/VitalReading");
 const RefreshToken = require("../models/RefreshToken");
+const ProfilePhoto = require("../models/ProfilePhoto");
 const PushDevice = require("../models/PushDevice");
 const PasswordReset = require("../models/PasswordReset");
 const PhoneCode = require("../models/PhoneCode");
@@ -28,12 +29,12 @@ const { CAREOS_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 const { deleteFileFromS3, S3_DOCUMENT_BUCKET } = require("../utils/s3.util");
 
 /**
- * Change my name, phone and/or SMS reminders.
- * PATCH /api/auth/me  Body: { name?, phone?, smsReminders? }  (phone "" or null clears it)
+ * Change my name, phone, SMS reminders and/or weekly email.
+ * PATCH /api/auth/me  Body: { name?, phone?, smsReminders?, weeklyEmail? }  (phone "" or null clears it)
  */
 const updateProfile = async (req, res, next) => {
   try {
-    const { name, phone, smsReminders } = req.body;
+    const { name, phone, smsReminders, weeklyEmail } = req.body;
     if (smsReminders && !req.user.loginPhone) {
       return res.status(409).json({
         success: false,
@@ -41,6 +42,10 @@ const updateProfile = async (req, res, next) => {
         code: "PHONE_LOGIN_REQUIRED",
       });
     }
+    if (weeklyEmail && !req.user.toJSON().email) {
+      return res.status(409).json({ success: false, message: "Your account has no email address.", code: "EMAIL_REQUIRED" });
+    }
+    if (weeklyEmail !== undefined) req.user.weeklyEmail = weeklyEmail;
     if (smsReminders !== undefined) req.user.smsReminders = smsReminders;
     if (name !== undefined) req.user.name = name.trim();
     if (phone !== undefined) req.user.phone = phone ? String(phone).trim() : null;
@@ -78,6 +83,10 @@ const deleteCircleWithData = async (circle) => {
     if (document.s3Key) {
       await deleteFileFromS3({ bucket: document.s3Bucket || S3_DOCUMENT_BUCKET, key: document.s3Key });
     }
+  }
+  const notes = await CareNote.find({ careCircle: circle._id, "files.0": { $exists: true } }).select("files").lean();
+  for (const file of notes.flatMap((note) => note.files)) {
+    await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
   }
   await CareDocument.deleteMany({ careCircle: circle._id });
   await Promise.all(CIRCLE_DATA_MODELS.map((Model) => Model.deleteMany({ careCircle: circle._id })));
@@ -182,6 +191,7 @@ const deleteAccount = async (req, res, next) => {
       RefreshToken.deleteMany({ userId: user._id }),
       PushDevice.deleteMany({ user: user._id }),
       PasswordReset.deleteMany({ userId: user._id }),
+      ProfilePhoto.deleteOne({ user: user._id }),
       Notification.deleteMany({ user: user._id }),
       SosAlert.deleteMany({ sentBy: user._id }), // has my location
       ReminderSms.deleteMany({ user: user._id }),
@@ -194,10 +204,12 @@ const deleteAccount = async (req, res, next) => {
     user.phone = null;
     user.loginPhone = undefined;
     user.smsReminders = false;
+    user.weeklyEmail = false;
     user.profilePhoto = null;
     user.passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
     user.passwordChangedAt = new Date();
     user.accountStatus = "deleted";
+    user.lastActiveAt = null;
     await user.save();
 
     return res.status(200).json({

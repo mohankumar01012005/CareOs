@@ -6,10 +6,15 @@
     "api/missed-doses.mjs": {
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "api/weekly-summary.mjs": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
-    "missed-doses": { "schedule": "*/15 * * * *", "function": "api/missed-doses" }
+    "missed-doses": { "schedule": "*/15 * * * *", "function": "api/missed-doses" },
+    "weekly-summary": { "schedule": "30 4-7 * * 0", "function": "api/weekly-summary" }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
 }

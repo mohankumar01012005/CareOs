@@ -7,6 +7,8 @@ const {
   CARETAKER_ROLES,
 } = require("../constants/roles");
 const { claimEdit } = require("../utils/changes.util");
+const { deleteFileFromS3 } = require("../utils/s3.util");
+const { contains } = require("../utils/search.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD format
@@ -109,8 +111,8 @@ const getCircleNotes = async (req, res, next) => {
 
     if (search) {
       filter.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { content: { $regex: search, $options: "i" } },
+        { title: contains(search) },
+        { content: contains(search) },
       ];
     }
 
@@ -486,6 +488,8 @@ const deleteNote = async (req, res, next) => {
       });
     }
 
+    // Files first: once the note is gone nothing points to them any more.
+    for (const file of note.files) await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
     await note.deleteOne();
 
     res.json({
