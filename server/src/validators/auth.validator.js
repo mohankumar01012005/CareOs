@@ -102,6 +102,7 @@ const resetPasswordValidationRules = [
 ];
 
 const updateProfileValidationRules = [
+  body("weeklyEmail").optional().isBoolean({ strict: true }).withMessage("weeklyEmail must be true or false"),
   body("smsReminders").optional().isBoolean({ strict: true }).withMessage("smsReminders must be true or false"),
 
   body("name")

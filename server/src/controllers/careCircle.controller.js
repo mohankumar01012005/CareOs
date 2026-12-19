@@ -172,7 +172,7 @@ const getCareCircleDetails = async (req, res, next) => {
       careCircle: circleId,
       membershipStatus: MEMBERSHIP_STATUS.ACTIVE,
     })
-      .populate("user", "name email phone profilePhoto accountStatus")
+      .populate("user", "name email phone profilePhoto accountStatus lastActiveAt")
       .sort({ joinedAt: 1 });
 
     const sanitizedMembers = members.map((m) => ({

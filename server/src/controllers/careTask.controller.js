@@ -8,6 +8,7 @@ const {
   MEMBERSHIP_STATUS,
 } = require("../constants/roles");
 const { claimEdit } = require("../utils/changes.util");
+const { contains } = require("../utils/search.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -148,8 +149,8 @@ const getCircleTasks = async (req, res, next) => {
 
     if (search) {
       filter.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
+        { title: contains(search) },
+        { description: contains(search) },
       ];
     }
 

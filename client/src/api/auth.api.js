@@ -113,11 +113,24 @@ export const authApi = {
   /**
    * Change my name and phone ("" clears the phone)
    */
-  async updateProfile({ name, phone, smsReminders }) {
+  async updateProfile({ name, phone, smsReminders, weeklyEmail }) {
     const response = await apiClient('/api/auth/me', {
       method: 'PATCH',
-      body: JSON.stringify({ name, phone, smsReminders }),
+      body: JSON.stringify({ name, phone, smsReminders, weeklyEmail }),
     });
+    return response.data;
+  },
+
+  /** My profile photo (a small JPEG blob) */
+  async savePhoto(blob) {
+    const body = new FormData();
+    body.append('file', blob, 'photo.jpg');
+    const response = await apiClient('/api/auth/me/photo', { method: 'POST', body });
+    return response.data;
+  },
+
+  async removePhoto() {
+    const response = await apiClient('/api/auth/me/photo', { method: 'DELETE' });
     return response.data;
   },
 

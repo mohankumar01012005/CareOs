@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { Avatar } from '../../../components/ui/Avatar';
 import { Icon } from '../../../components/ui/Icon';
+import { NoteFiles } from './NoteFiles';
 import {
   NOTE_CATEGORY_LABELS,
   NOTE_CATEGORY_ICONS,
@@ -156,6 +157,8 @@ export function NoteDetailModal({
               {note.content}
             </div>
           </div>
+
+          <NoteFiles circleId={note.careCircle} note={note} />
 
           {/* Vitals Snapshot Panel */}
           {hasVitals && (

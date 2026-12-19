@@ -1,9 +1,12 @@
 const express = require("express");
+const multer = require("multer");
 const router = express.Router();
 
 const authController = require("../controllers/auth.controller");
 const accountController = require("../controllers/account.controller");
 const phoneAuth = require("../controllers/phoneAuth.controller");
+const weeklyEmail = require("../controllers/weeklyEmail.controller");
+const profilePhoto = require("../controllers/profilePhoto.controller");
 const { authenticate } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
 const {
@@ -113,8 +116,17 @@ router.patch("/me", authenticate, updateProfileValidationRules, validate, accoun
  */
 router.delete("/me", authenticate, deleteAccountValidationRules, validate, accountController.deleteAccount);
 
+// My profile photo, seen by the people in my families
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: profilePhoto.MAX_PHOTO_BYTES, files: 1 } });
+router.post("/me/photo", authenticate, photoUpload.single("file"), profilePhoto.savePhoto);
+router.delete("/me/photo", authenticate, profilePhoto.removePhoto);
+
 // Log in with a phone number and an SMS code (see phoneAuth.controller.js)
 router.get("/options", phoneAuth.getOptions);
+
+// "Stop these emails" link in the weekly email (works without logging in)
+router.get("/weekly-email/off", weeklyEmail.askWeeklyOff);
+router.post("/weekly-email/off", weeklyEmail.turnWeeklyOff);
 router.post("/phone/send-code", phoneValidationRules, validate, phoneAuth.sendCode);
 router.post("/phone/verify", phoneCodeValidationRules, validate, phoneAuth.verifyCode);
 router.post("/phone/register", phoneRegisterValidationRules, validate, phoneAuth.registerWithPhone);

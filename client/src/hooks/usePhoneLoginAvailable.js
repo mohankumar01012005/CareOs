@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { authApi } from '../api/auth.api';
 
-/** What the server can send by SMS: { phoneLogin, smsReminders }. Empty until we know. */
+/** What the server can send: { phoneLogin, smsReminders, weeklyEmail }. Empty until we know. */
 export function useSmsOptions() {
   const [options, setOptions] = useState({});
   useEffect(() => {

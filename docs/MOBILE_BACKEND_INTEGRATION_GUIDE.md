@@ -339,8 +339,11 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 | `POST` | `/api/auth/forgot-password` | Public | None | Body: `{ email }` | 200 OK: `{ success: true, data: { expiresInMinutes, resendAfterSeconds } }`. Same answer whether or not the email has an account. Emails a 6-digit code (15 min; max 1 per minute, 10 per day) | 400 (validation), 503 (`EMAIL_NOT_CONFIGURED`, `EMAIL_SEND_FAILED`) | Ready |
 | `POST` | `/api/auth/reset-password` | Public | None | Body: `{ email, code, password }` | 200 OK: same shape as login. Logs out every other device | 400 (validation; `RESET_CODE_INVALID` = wrong, expired, used, or 5 wrong tries) | Ready |
 | `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
-| `PATCH` | `/api/auth/me` | Bearer | Any active user | Body: `{ name?, phone?, smsReminders? }` (name 2–100; phone `""` or `null` clears it; `smsReminders: true` needs a verified `loginPhone`, else 409 `PHONE_LOGIN_REQUIRED`; other fields ignored) | 200 OK: `{ success: true, data: { user } }` | 400 (`VALIDATION_ERROR` + `field`) | Ready |
+| `PATCH` | `/api/auth/me` | Bearer | Any active user | Body: `{ name?, phone?, smsReminders?, weeklyEmail? }` (name 2–100; phone `""` or `null` clears it; `smsReminders: true` needs a verified `loginPhone`, else 409 `PHONE_LOGIN_REQUIRED`; `weeklyEmail: true` needs an email, else 409 `EMAIL_REQUIRED`; other fields ignored) | 200 OK: `{ success: true, data: { user } }` | 400 (`VALIDATION_ERROR` + `field`) | Ready |
 | `DELETE` | `/api/auth/me` | Bearer | Any active user | Body: `{ password }` | 200 OK: `{ success: true, data: { deletedFamilies } }`. Families where the user was the only member are deleted with all records and files; in shared families the user leaves and their records stay, author shown as "Deleted user". Logins, push devices, reset codes and their alerts are deleted; name/email/phone wiped (email can register again). | 400 (`PASSWORD_INCORRECT`, field `password`), 409 (`HAND_OVER_FIRST`, `data.circles: [{ id, name, patientName }]` — main caretaker of a family with other members must hand over first), 503 (`ACCOUNT_DELETE_FAILED`) | Ready |
+| `POST` | `/api/auth/me/photo` | Bearer | Any active user | `multipart/form-data`, one JPEG in `file` (small, the app crops and shrinks it) | 200 OK: `{ success: true, data: { user } }` with a new `profilePhoto` address | 400 (wrong or too big file) | Ready |
+| `DELETE` | `/api/auth/me/photo` | Bearer | Any active user | None | 200 OK: `{ success: true, data: { user } }` | 401 | Ready |
+| `GET`, `POST` | `/api/auth/weekly-email/off` | Link in the weekly email | Anyone with the link | Query: `u`, `t` (signed) | Small web page. `GET` only asks, `POST` turns the weekly email off | 400 (wrong link) | Ready |
 
 #### Phone login (SMS code, Indian numbers only)
 
@@ -348,7 +351,7 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 
 | Method | Path | Auth | Body | Success | Errors |
 |---|---|---|---|---|---|
-| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, smsReminders }`. Hide phone login when false, or when an older server answers 404 | – |
+| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, smsReminders, weeklyEmail }`. Hide phone login when false, or when an older server answers 404 | – |
 | `POST` | `/api/auth/phone/send-code` | Public | `{ phone }` | `data: { expiresInMinutes, resendAfterSeconds }`. 6 digits, 10 min; max 1 per minute and 6 per day per number, `SMS_DAILY_LIMIT` for the server | 400, 429 (`PHONE_CODE_LIMIT`), 503 (`SMS_NOT_CONFIGURED`, `SMS_SEND_FAILED`) |
 | `POST` | `/api/auth/phone/verify` | Public | `{ phone, code }` | Known number: `data: { user, tokens }`. New number: `data: { isNew: true, signupToken, hasEmailAccount }` | 400 (`PHONE_CODE_INVALID`; 5 tries per code), 403 |
 | `POST` | `/api/auth/phone/register` | Public | `{ signupToken, name, termsVersion? }` (token works 30 min) | 201 `data: { user, tokens }` | 400, 401 (`PHONE_SIGNUP_EXPIRED`) |
@@ -432,6 +435,9 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 | `PATCH`| `/api/care-circles/:circleId/notes/:noteId/pin` | Bearer | `MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR` | Params: `noteId`<br>Body: `{ isPinned: boolean }` | 200 OK: `{ success: true, data: { note } }` | 400, 403 (`FORBIDDEN`), 404 | Ready |
 | `POST` | `/api/care-circles/:circleId/notes/:noteId/acknowledge` | Bearer | All Members | Params: `noteId` | 200 OK: `{ success: true, data: { note } }` | 404 (`NOTE_NOT_FOUND`) | Ready (Shift acknowledgement) |
 | `DELETE`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId` | 200 OK: `{ success: true, data: { noteId } }` | 403 (`FORBIDDEN`), 404 | Ready |
+| `POST` | `/api/care-circles/:circleId/notes/:noteId/files` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | `multipart/form-data`: a photo or voice message in `file` | `data: { note }` with `files` | 400, 403, 404, 409 (`TOO_MANY_FILES`) | Ready |
+| `GET` | `/api/care-circles/:circleId/notes/:noteId/files/:fileId` | Bearer | All Members | Params | A short-lived link to the file | 404 | Ready |
+| `DELETE` | `/api/care-circles/:circleId/notes/:noteId/files/:fileId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params | `data: { note }` | 403, 404 | Ready |
 
 ### 4.8 Document Vault (`/api/care-circles/:circleId/documents`)
 | Method | URL Path | Auth | Roles / Privacy | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
@@ -488,6 +494,12 @@ Alerts and their locations are deleted after 30 days.
 - `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds and load again only the sections whose number changed.
 - Tasks, medicines, notes, documents, the care circle (patient details) and the health baseline have `editVersion`. Send back the `editVersion` the form was filled from with `PATCH` / `PUT`. If somebody saved another edit meanwhile, the answer is 409 `EDIT_CONFLICT`: show the new version, then let the person edit again. Without `editVersion` nothing is checked (older apps).
 - Only edits count. Giving a dose, marking a task done or a note as seen does not cause a conflict. Leave `stock.currentQuantity` out of a medicine edit when the person did not change it.
+
+### 4.9.4 Search, last active and the weekly email
+- `GET /api/care-circles/:circleId/search?q=` (all members, 2 to 80 letters, else 400 `VALIDATION_ERROR`) → `data: { notes, medications, documents }`, at most 20 of each. Every word must be found, in any order. Documents follow the same privacy rules as the document list. Stopped medicines are included, with their `status`.
+- `members[].user.lastActiveAt` in `GET /api/care-circles/:circleId`: when that person last used the app or website, saved at most every 5 minutes, `null` when not known. Only there, not on notes or tasks.
+- Weekly email: people who set `weeklyEmail: true` get one email on Sunday (`server/api/weekly-summary.mjs`, `server/src/jobs/weeklySummary.js`; runs at 10:00, 11:00, 12:00 and 13:00 Indian time, each run sends what is left). Numbers only, no medicine names, readings or notes. Not for patients and doctors, and not after a week in which nothing happened. Limit: `WEEKLY_EMAIL_LIMIT` (200 a day). Test: `node test-weekly-email.js`.
+- Doctor's Brief: `vitalSummary[type].points` has the last readings (oldest first) for small charts, `baseline` the patient's normal ranges.
 
 ### 4.9.3 SMS follow-up for a missed dose
 

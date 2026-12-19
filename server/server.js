@@ -47,6 +47,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/care-circles", careCircleRoutes);
 app.use("/api/invitations", invitationRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.get("/api/photos/:token", require("./src/controllers/profilePhoto.controller").getPhoto);
 
 // Error Handling Middlewares
 app.use(notFoundHandler);

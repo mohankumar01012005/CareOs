@@ -2,6 +2,21 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { verifyAccessToken } = require("../utils/token.util");
 
+/** Open apps ask for news every 15 seconds; saving "last active" every few minutes is enough. */
+const ACTIVE_STEP = 5 * 60 * 1000;
+
+const noteActive = async (user) => {
+  const now = new Date();
+  if (user.lastActiveAt && now - user.lastActiveAt < ACTIVE_STEP) return;
+  user.lastActiveAt = now;
+  try {
+    // Straight to the database: no validation, and "updatedAt" stays the time of the last real change.
+    await User.updateOne({ _id: user._id }, { $set: { lastActiveAt: now } }, { timestamps: false });
+  } catch (error) {
+    console.error("Last active not saved:", error.name); // never a reason to refuse the request
+  }
+};
+
 /**
  * Authentication Middleware
  * Validates the Bearer Access Token on protected routes, verifies user status,
@@ -79,6 +94,7 @@ const authenticate = async (req, res, next) => {
 
     req.user = user;
     req.userId = user._id;
+    await noteActive(user);
 
     next();
   } catch (error) {

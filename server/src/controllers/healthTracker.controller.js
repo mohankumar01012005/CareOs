@@ -983,6 +983,8 @@ const upsertClinicalBaseline = async (req, res, next) => {
  * =====================================================================
  */
 
+const BRIEF_CHART_POINTS = 30;
+
 /**
  * Generates a comprehensive clinical dossier for doctor consultation.
  * GET /api/care-circles/:circleId/health/doctors-brief
@@ -1103,6 +1105,11 @@ const getDoctorsBrief = async (req, res, next) => {
           latest: typeReadings[0].measurements,
           latestRecordedAt: typeReadings[0].recordedAt,
           abnormalCount: typeReadings.filter((v) => v.isAbnormal).length,
+          // The last readings, oldest first, for a small chart.
+          points: typeReadings
+            .slice(0, BRIEF_CHART_POINTS)
+            .reverse()
+            .map(({ recordedAt, measurements, isAbnormal }) => ({ recordedAt, measurements, isAbnormal })),
         };
       }
     });

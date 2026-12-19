@@ -297,6 +297,22 @@ const validateFileForUpload = (file) => {
   };
 };
 
+/** Photos (JPEG / PNG) and voice messages (M4A) people add in the app. Trusts the content, not the name. */
+const detectMedia = (buffer) => {
+  if (!buffer || buffer.length < 12) return null;
+  if (checkMagicBytes(buffer, ".jpg")) return { kind: "PHOTO", mimeType: "image/jpeg", extension: ".jpg" };
+  if (checkMagicBytes(buffer, ".png")) return { kind: "PHOTO", mimeType: "image/png", extension: ".png" };
+  // MP4: size (4 bytes), "ftyp", then the brand. Videos ("vide" track) and HEIC photos are refused.
+  if (buffer.toString("latin1", 4, 8) === "ftyp" && ["M4A ", "mp42", "mp41", "isom"].includes(buffer.toString("latin1", 8, 12))) {
+    return buffer.includes("vide", 0, "latin1") ? null : { kind: "VOICE", mimeType: "audio/mp4", extension: ".m4a" };
+  }
+  return null;
+};
+
+/** Local tests only: with MOCK_S3_URL set, mock files are kept in memory so the test server can serve them. */
+const mockFiles = new Map();
+const keepsMockFiles = () => process.env.USE_MOCK_S3 === "true" && Boolean(process.env.MOCK_S3_URL);
+
 /**
  * Upload file buffer directly to S3, always encrypted at rest:
  * SSE-S3 (AES-256, keys managed by S3) by default, or SSE-KMS when KMS_KEY_ID is set.
@@ -312,6 +328,7 @@ const uploadFileToS3 = async ({
   const encryption = kmsKeyId ? "aws:kms" : "AES256";
 
   if (process.env.USE_MOCK_S3 === "true") {
+    if (keepsMockFiles()) mockFiles.set(key, { buffer, contentType });
     return {
       bucket,
       key,
@@ -368,7 +385,9 @@ const getPresignedDownloadUrl = async ({
   if (process.env.USE_MOCK_S3 === "true") {
     const mockSignature = crypto.randomBytes(16).toString("hex");
     return {
-      downloadUrl: `https://${bucket}.s3.${AWS_REGION}.amazonaws.com/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=${expiresInSeconds}&X-Amz-Signature=${mockSignature}`,
+      downloadUrl: keepsMockFiles()
+        ? `${process.env.MOCK_S3_URL}/${key}`
+        : `https://${bucket}.s3.${AWS_REGION}.amazonaws.com/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=${expiresInSeconds}&X-Amz-Signature=${mockSignature}`,
       expiresInSeconds,
       expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
       fileName: safeFileName,
@@ -409,6 +428,7 @@ const deleteFileFromS3 = async ({ bucket = S3_DOCUMENT_BUCKET, key }) => {
   if (!key) return { deleted: false };
 
   if (process.env.USE_MOCK_S3 === "true") {
+    mockFiles.delete(key);
     return { deleted: true, bucket, key };
   }
 
@@ -467,6 +487,8 @@ module.exports = {
   sanitizeFileName,
   buildS3ObjectKey,
   checkMagicBytes,
+  detectMedia,
+  mockFiles,
   validateFileForUpload,
   uploadFileToS3,
   getPresignedDownloadUrl,

@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-18",
+  "version": "2026-12-19",
   "en": {
     "title": "Terms & Privacy",
     "tabTerms": "Terms",
@@ -55,15 +55,15 @@
       "intro": "What we save, who can see it, and what you can do about it.",
       "collect": {
         "title": "What we save",
-        "text": "Your name, email and phone number (if you give it). The patient's details, medicines, tasks, notes, health readings, symptoms and the papers you upload. If you press SOS, also where your phone is at that moment; it is deleted after 30 days."
+        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, the photos and voice messages in notes, and the papers you upload. If you press SOS, also where your phone is at that moment; it is deleted after 30 days."
       },
       "why": {
         "title": "Why we save it",
-        "text": "To show it to the patient's care group, to send reminders, alerts and emails, and to keep accounts safe. We do not sell your information or show ads."
+        "text": "To show it to the patient's care group, to send reminders, alerts and emails, and to keep accounts safe. We do not sell your information or show ads. If you turn on the weekly email, it only has numbers, no names of medicines and no notes."
       },
       "see": {
         "title": "Who can see it",
-        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it."
+        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it. They can also see when you last opened the app."
       },
       "companies": {
         "title": "Companies that help us run the app",
@@ -78,8 +78,8 @@
         "text": "The app keeps a copy of recent information so it works without internet. It is cleared when you log out. Log out if you share or sell this phone."
       },
       "permissions": {
-        "title": "Camera, files and notifications",
-        "text": "The app uses the camera and files only when you add a paper. Notifications are used for medicine reminders and family alerts. You can turn them off."
+        "title": "Camera, microphone and notifications",
+        "text": "The app uses the camera, microphone and files only when you add a photo, a voice message or a paper. Notifications are used for medicine reminders and family alerts. You can turn them off."
       },
       "keep": {
         "title": "How long we keep it",
@@ -150,15 +150,15 @@
       "intro": "हम क्या सेव करते हैं, उसे कौन देख सकता है, और आप क्या कर सकते हैं।",
       "collect": {
         "title": "हम क्या सेव करते हैं",
-        "text": "आपका नाम, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें और आपके डाले हुए कागज़ात। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है।"
+        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, नोट्स की फ़ोटो और आवाज़ संदेश, और आपके डाले हुए कागज़ात। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है।"
       },
       "why": {
         "title": "हम इसे क्यों सेव करते हैं",
-        "text": "मरीज़ के देखभाल समूह को दिखाने, रिमाइंडर, अलर्ट और ईमेल भेजने, और अकाउंट सुरक्षित रखने के लिए। हम आपकी जानकारी नहीं बेचते और विज्ञापन नहीं दिखाते।"
+        "text": "मरीज़ के देखभाल समूह को दिखाने, रिमाइंडर, अलर्ट और ईमेल भेजने, और अकाउंट सुरक्षित रखने के लिए। हम आपकी जानकारी नहीं बेचते और विज्ञापन नहीं दिखाते। अगर आप हर हफ़्ते का ईमेल चालू करते हैं, तो उसमें सिर्फ़ गिनती होती है, दवाओं के नाम या नोट्स नहीं।"
       },
       "see": {
         "title": "इसे कौन देख सकता है",
-        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे।"
+        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे। वे यह भी देख सकते हैं कि आपने ऐप आख़िरी बार कब खोला।"
       },
       "companies": {
         "title": "ऐप चलाने में मदद करने वाली कंपनियाँ",
@@ -173,8 +173,8 @@
         "text": "ऐप हाल की जानकारी की एक कॉपी फ़ोन में रखता है ताकि बिना इंटरनेट भी चले। लॉग आउट करने पर यह हट जाती है। फ़ोन किसी को देने या बेचने से पहले लॉग आउट करें।"
       },
       "permissions": {
-        "title": "कैमरा, फ़ाइलें और सूचनाएँ",
-        "text": "ऐप कैमरा और फ़ाइलें तभी इस्तेमाल करता है जब आप कागज़ जोड़ते हैं। सूचनाएँ दवा के रिमाइंडर और परिवार के अलर्ट के लिए हैं। आप इन्हें बंद कर सकते हैं।"
+        "title": "कैमरा, माइक और सूचनाएँ",
+        "text": "ऐप कैमरा, माइक और फ़ाइलें तभी इस्तेमाल करता है जब आप फ़ोटो, आवाज़ संदेश या कागज़ जोड़ते हैं। सूचनाएँ दवा के रिमाइंडर और परिवार के अलर्ट के लिए हैं। आप इन्हें बंद कर सकते हैं।"
       },
       "keep": {
         "title": "हम इसे कब तक रखते हैं",

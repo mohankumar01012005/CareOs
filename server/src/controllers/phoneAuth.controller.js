@@ -15,6 +15,8 @@ const {
   verifyPhoneSignupToken,
   ACCESS_TOKEN_EXPIRES_IN,
 } = require("../utils/token.util");
+const { isEmailConfigured } = require("../utils/email.util");
+const { webUrl } = require("../utils/webUrl.util");
 
 /**
  * Log in with a phone number and a 6-digit code by SMS. `phone` in every body is already +91XXXXXXXXXX
@@ -65,7 +67,7 @@ const inactive = (res, user) =>
   });
 
 /** GET /api/auth/options - what the login screens can offer. */
-const getOptions = (req, res) => res.json({ success: true, data: { phoneLogin: isSmsConfigured(), smsReminders: isReminderSmsConfigured() } });
+const getOptions = (req, res) => res.json({ success: true, data: { phoneLogin: isSmsConfigured(), smsReminders: isReminderSmsConfigured(), weeklyEmail: isEmailConfigured() && Boolean(webUrl()) } });
 
 /** POST /api/auth/phone/send-code  Body: { phone } */
 const sendCode = async (req, res, next) => {

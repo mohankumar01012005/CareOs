@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router({ mergeParams: true });
 
+const multer = require("multer");
+const noteFileController = require("../controllers/noteFile.controller");
 const careNoteController = require("../controllers/careNote.controller");
 const { authenticate } = require("../middleware/auth.middleware");
 const { verifyCircleMembership } = require("../middleware/circleAuth.middleware");
@@ -8,10 +10,15 @@ const validate = require("../middleware/validate.middleware");
 const { circleIdParamValidationRules } = require("../validators/careCircle.validator");
 const {
   noteIdParamValidationRules,
+  noteFileIdParamValidationRules,
+  addNoteFileValidationRules,
   createNoteValidationRules,
   updateNoteValidationRules,
   pinNoteValidationRules,
 } = require("../validators/careNote.validator");
+const { MAX_DOCUMENT_FILE_SIZE_BYTES } = require("../utils/s3.util");
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOCUMENT_FILE_SIZE_BYTES, files: 1 } });
 
 // Common pipeline for all circle-scoped note routes:
 // 1. authenticate (JWT)
@@ -119,5 +126,33 @@ router.delete(
   validate,
   careNoteController.deleteNote
 );
+
+/**
+ * @route   POST /api/care-circles/:circleId/notes/:noteId/files
+ * @desc    Add a photo or voice message (multipart: file, durationSeconds?, id? made by the phone)
+ * @access  Private (Author or Main/Sub Caretaker)
+ */
+router.post(
+  "/:noteId/files",
+  noteIdParamValidationRules,
+  validate,
+  upload.single("file"),
+  addNoteFileValidationRules,
+  validate,
+  noteFileController.addNoteFile
+);
+
+/**
+ * @route   GET /api/care-circles/:circleId/notes/:noteId/files/:fileId
+ * @desc    Short-lived link to see or play the file
+ * @access  Private (All Active Circle Members)
+ */
+router.get("/:noteId/files/:fileId", noteFileIdParamValidationRules, validate, noteFileController.getNoteFileLink);
+
+/**
+ * @route   DELETE /api/care-circles/:circleId/notes/:noteId/files/:fileId
+ * @access  Private (Author or Main/Sub Caretaker)
+ */
+router.delete("/:noteId/files/:fileId", noteFileIdParamValidationRules, validate, noteFileController.deleteNoteFile);
 
 module.exports = router;

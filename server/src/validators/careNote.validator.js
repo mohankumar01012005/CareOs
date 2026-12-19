@@ -15,6 +15,20 @@ const noteIdParamValidationRules = [
     .withMessage("Invalid Note ID format"),
 ];
 
+const noteFileIdParamValidationRules = [
+  ...noteIdParamValidationRules,
+  param("fileId").isMongoId().withMessage("Invalid file ID format"),
+];
+
+const addNoteFileValidationRules = [
+  ...phoneEntryRules(),
+  body("durationSeconds")
+    .optional()
+    .isFloat({ min: 0, max: 3600 })
+    .withMessage("durationSeconds must be a number of seconds")
+    .toFloat(),
+];
+
 const createNoteValidationRules = [
   ...phoneEntryRules("writtenAt"),
 
@@ -192,6 +206,8 @@ const pinNoteValidationRules = [
 
 module.exports = {
   noteIdParamValidationRules,
+  noteFileIdParamValidationRules,
+  addNoteFileValidationRules,
   createNoteValidationRules,
   updateNoteValidationRules,
   pinNoteValidationRules,
