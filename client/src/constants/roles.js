@@ -63,7 +63,7 @@ export const canManageMedications = (role) =>
   [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_DOCTOR].includes(role);
 
 export const canSetClinicalBaselines = (role) =>
-  [ROLES.MAIN_CARETAKER, ROLES.PAID_DOCTOR].includes(role);
+  [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_DOCTOR].includes(role);
 
 export const canManageTasks = (role) =>
   [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_CARETAKER].includes(role);

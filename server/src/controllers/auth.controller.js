@@ -1,9 +1,9 @@
-const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 const PasswordReset = require("../models/PasswordReset");
 const PushDevice = require("../models/PushDevice");
+const { newCode, claimSend, releaseSend, checkCode, useUp } = require("../utils/oneTimeCode.util");
 const { assertEmailConfigured, sendPasswordResetCode } = require("../utils/email.util");
 const {
   generateAccessToken,
@@ -20,7 +20,7 @@ const {
  */
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, phone, profilePhoto } = req.body;
+    const { name, email, password, phone, profilePhoto, termsVersion } = req.body;
     const normalizedEmail = email ? email.trim().toLowerCase() : "";
 
     // Check for existing user account
@@ -45,6 +45,8 @@ const register = async (req, res, next) => {
       passwordHash,
       profilePhoto: profilePhoto || null,
       accountStatus: "active",
+      termsVersion: termsVersion || null,
+      termsAcceptedAt: termsVersion ? new Date() : null,
       lastLoginAt: new Date(),
     });
 
@@ -365,48 +367,6 @@ const RESET_CODE_MINUTES = 15;
 const RESET_MAX_ATTEMPTS = 5;
 const RESET_RESEND_WAIT_MS = 60 * 1000;
 const RESET_MAX_CODES_PER_DAY = 10;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Reserve the right to send one code: at most one per minute and ten per day for each user.
- * The update is atomic, so two requests at once send only one email. Returns false when not allowed.
- */
-const claimResetSend = async (userId, codeHash) => {
-  const now = new Date();
-  // The database removes old records with a delay, so clear a finished window here.
-  await PasswordReset.deleteOne({ userId, windowEndsAt: { $lte: now } });
-  try {
-    await PasswordReset.updateOne(
-      { userId },
-      { $setOnInsert: { windowEndsAt: new Date(now.getTime() + DAY_MS) } },
-      { upsert: true }
-    );
-  } catch (error) {
-    // Another request created the record at the same moment: carry on with that one.
-    if (error.code !== 11000) throw error;
-  }
-
-  const claimed = await PasswordReset.findOneAndUpdate(
-    {
-      userId,
-      sentCount: { $lt: RESET_MAX_CODES_PER_DAY },
-      $or: [
-        { lastSentAt: null },
-        { lastSentAt: { $lte: new Date(now.getTime() - RESET_RESEND_WAIT_MS) } },
-      ],
-    },
-    {
-      $set: {
-        codeHash,
-        codeExpiresAt: new Date(now.getTime() + RESET_CODE_MINUTES * 60 * 1000),
-        attempts: 0,
-        lastSentAt: now,
-      },
-      $inc: { sentCount: 1 },
-    }
-  );
-  return Boolean(claimed);
-};
 
 /**
  * Email a 6-digit code for setting a new password
@@ -421,11 +381,12 @@ const forgotPassword = async (req, res, next) => {
 
     const user = await User.findOne({ email: req.body.email.trim().toLowerCase() });
 
-    if (user && user.accountStatus === "active") {
-      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    if (user && user.accountStatus === "active" && user.hasPassword) {
+      const code = newCode();
       const codeHash = hashResetCode(user._id, code);
 
-      if (await claimResetSend(user._id, codeHash)) {
+      const rules = { minutes: RESET_CODE_MINUTES, waitMs: RESET_RESEND_WAIT_MS, perDay: RESET_MAX_CODES_PER_DAY };
+      if (await claimSend(PasswordReset, { userId: user._id }, codeHash, rules)) {
         try {
           await sendPasswordResetCode({
             to: user.email,
@@ -434,11 +395,7 @@ const forgotPassword = async (req, res, next) => {
             minutes: RESET_CODE_MINUTES,
           });
         } catch (error) {
-          // Nothing arrived, so let the user try again right away. The daily count stays.
-          await PasswordReset.updateOne(
-            { userId: user._id, codeHash },
-            { $set: { codeHash: null, lastSentAt: null } }
-          );
+          await releaseSend(PasswordReset, { userId: user._id }, codeHash);
           throw error;
         }
       }
@@ -476,30 +433,12 @@ const resetPassword = async (req, res, next) => {
     const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user || user.accountStatus !== "active") return invalidCode();
 
-    // Count the guess before checking it, so many guesses at once cannot pass the limit.
-    const reset = await PasswordReset.findOneAndUpdate(
-      {
-        userId: user._id,
-        codeHash: { $ne: null },
-        codeExpiresAt: { $gt: new Date() },
-        attempts: { $lt: RESET_MAX_ATTEMPTS },
-      },
-      { $inc: { attempts: 1 } }
-    );
+    const reset = await checkCode(PasswordReset, { userId: user._id }, hashResetCode(user._id, code), RESET_MAX_ATTEMPTS);
     if (!reset) return invalidCode();
-
-    const given = Buffer.from(hashResetCode(user._id, code), "hex");
-    const expected = Buffer.from(reset.codeHash, "hex");
-    if (!crypto.timingSafeEqual(given, expected)) return invalidCode();
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Use up the code. Only one request can do this.
-    const used = await PasswordReset.updateOne(
-      { _id: reset._id, codeHash: reset.codeHash },
-      { $set: { codeHash: null } }
-    );
-    if (used.modifiedCount !== 1) return invalidCode();
+    if (!(await useUp(PasswordReset, reset))) return invalidCode();
 
     const now = new Date();
     user.passwordHash = passwordHash;

@@ -1,4 +1,5 @@
 const { body, param, query } = require("express-validator");
+const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const {
   ALL_VITAL_TYPES,
   VITAL_TYPES,
@@ -22,6 +23,8 @@ const symptomIdParamValidationRules = [
 ];
 
 const createVitalValidationRules = [
+  ...phoneEntryRules(),
+
   body("vitalType")
     .notEmpty()
     .withMessage("Vital type is required")
@@ -114,6 +117,8 @@ const updateVitalValidationRules = [
 ];
 
 const createSymptomValidationRules = [
+  ...phoneEntryRules(),
+
   body("symptomCategory")
     .notEmpty()
     .withMessage("Symptom category is required")

@@ -1,10 +1,12 @@
 const CareNote = require("../models/CareNote");
 const { notifyCarers } = require("../utils/notify.util");
+const { createOnce, timeFromPhone } = require("../utils/phoneEntry.util");
 const {
   CAREOS_ROLES,
   NOTE_PIN_ROLES,
   CARETAKER_ROLES,
 } = require("../constants/roles");
+const { claimEdit } = require("../utils/changes.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD format
@@ -40,9 +42,11 @@ const createNote = async (req, res, next) => {
       urgency,
       vitalsSnapshot,
       dietMood,
+      id,
+      writtenAt,
     } = req.body;
 
-    const note = new CareNote({
+    const fields = {
       careCircle: circleId,
       careRecipient: careRecipientId,
       author: req.userId,
@@ -54,11 +58,13 @@ const createNote = async (req, res, next) => {
       urgency: urgency || "NORMAL",
       vitalsSnapshot: vitalsSnapshot || {},
       dietMood: dietMood || {},
-    });
+      createdAt: timeFromPhone(writtenAt),
+    };
 
-    await note.save();
-    if (note.urgency === "URGENT") await notifyUrgentNote(req, note);
+    const { doc: note, isNew } = await createOnce(CareNote, id, fields, "author");
+    if (isNew && note.urgency === "URGENT") await notifyUrgentNote(req, note);
     await note.populate("author", "name email profilePhoto");
+    await note.populate("editedBy", "name");
 
     res.status(201).json({
       success: true,
@@ -112,6 +118,7 @@ const getCircleNotes = async (req, res, next) => {
 
     const notes = await CareNote.find(filter)
       .populate("author", "name email profilePhoto")
+      .populate("editedBy", "name")
       .populate("acknowledgedBy.user", "name email")
       .sort({ isPinned: -1, noteDate: -1, createdAt: -1 })
       .skip(skip)
@@ -145,6 +152,7 @@ const getNoteById = async (req, res, next) => {
       isArchived: false,
     })
       .populate("author", "name email profilePhoto")
+      .populate("editedBy", "name")
       .populate("acknowledgedBy.user", "name email");
 
     if (!note) {
@@ -182,6 +190,7 @@ const getLatestHandover = async (req, res, next) => {
       ],
     })
       .populate("author", "name email profilePhoto")
+      .populate("editedBy", "name")
       .populate("acknowledgedBy.user", "name email")
       .sort({ noteDate: -1, createdAt: -1 });
 
@@ -210,6 +219,7 @@ const getDailyNotesSummary = async (req, res, next) => {
       isArchived: false,
     })
       .populate("author", "name email profilePhoto")
+      .populate("editedBy", "name")
       .sort({ createdAt: -1 });
 
     let totalNotesCount = notes.length;
@@ -312,9 +322,20 @@ const updateNote = async (req, res, next) => {
       }
     });
 
+    if (updatableFields.some((field) => note.isModified(field))) {
+      note.editedAt = new Date();
+      note.editedBy = req.userId;
+      // "Seen" was about the old words: people need to look again.
+      if (["title", "content", "urgency"].some((field) => note.isModified(field))) {
+        note.acknowledgedBy = [];
+      }
+    }
+
+    await claimEdit(note, req.body.editVersion);
     await note.save();
     if (note.urgency === "URGENT" && !wasUrgent) await notifyUrgentNote(req, note);
     await note.populate("author", "name email profilePhoto");
+    await note.populate("editedBy", "name");
     await note.populate("acknowledgedBy.user", "name email");
 
     res.json({
@@ -365,6 +386,7 @@ const togglePinNote = async (req, res, next) => {
     note.isPinned = Boolean(isPinned);
     await note.save();
     await note.populate("author", "name email profilePhoto");
+    await note.populate("editedBy", "name");
     await note.populate("acknowledgedBy.user", "name email");
 
     res.json({
@@ -414,6 +436,7 @@ const acknowledgeNote = async (req, res, next) => {
     }
 
     await note.populate("author", "name email profilePhoto");
+    await note.populate("editedBy", "name");
     await note.populate("acknowledgedBy.user", "name email");
 
     res.json({

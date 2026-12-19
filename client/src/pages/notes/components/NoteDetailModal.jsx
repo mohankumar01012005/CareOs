@@ -69,9 +69,9 @@ export function NoteDetailModal({
       })
     : note.noteDate;
 
-  const formattedUpdated =
-    note.updatedAt && note.updatedAt !== note.createdAt
-      ? new Date(note.updatedAt).toLocaleString([], {
+  const formattedEdited =
+    note.editedAt
+      ? new Date(note.editedAt).toLocaleString([], {
           dateStyle: 'medium',
           timeStyle: 'short',
         })
@@ -101,7 +101,7 @@ export function NoteDetailModal({
                 )}
                 <span className="text-xs text-on-surface-variant mt-0.5">
                   Logged: {formattedCreated}
-                  {formattedUpdated && ` (Updated: ${formattedUpdated})`}
+                  {formattedEdited && ` (Edited by ${note.editedBy?.name || 'a family member'}: ${formattedEdited})`}
                 </span>
               </div>
             </div>

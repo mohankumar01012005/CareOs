@@ -1,6 +1,19 @@
 const { body } = require("express-validator");
+const { normalizeIndianMobile } = require("../utils/sms.util");
+
+/** Date of the Terms & Privacy text the person agreed to. Optional: older apps do not send it. */
+const termsVersionRule = () =>
+  body("termsVersion")
+    .optional()
+    .isString()
+    .withMessage("Terms version must be text")
+    .bail()
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage("Terms version must be a date like 2026-12-18");
 
 const registerValidationRules = [
+  termsVersionRule(),
+
   body("name")
     .trim()
     .notEmpty()
@@ -89,6 +102,8 @@ const resetPasswordValidationRules = [
 ];
 
 const updateProfileValidationRules = [
+  body("smsReminders").optional().isBoolean({ strict: true }).withMessage("smsReminders must be true or false"),
+
   body("name")
     .optional()
     .isString()
@@ -108,11 +123,43 @@ const updateProfileValidationRules = [
     .withMessage("Please provide a valid phone number"),
 ];
 
+const codeRule = (chain = body("code")) =>
+  chain.isString().withMessage("Code must be text").trim().matches(/^\d{6}$/).withMessage("Code must be 6 digits");
+
+/** Indian mobile number in any usual form; becomes +91XXXXXXXXXX. */
+const indianMobileRule = (chain = body("phone")) =>
+  chain
+    .custom((value) => Boolean(normalizeIndianMobile(value)))
+    .withMessage("Please provide a valid Indian mobile number")
+    .customSanitizer((value) => normalizeIndianMobile(value) ?? value);
+
+const phoneValidationRules = [indianMobileRule()];
+const phoneCodeValidationRules = [indianMobileRule(), codeRule()];
+
+const phoneRegisterValidationRules = [
+  termsVersionRule(),
+  body("signupToken").isString().withMessage("Please verify your number again"),
+  body("name")
+    .isString()
+    .withMessage("Name is required")
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage("Name must be between 2 and 100 characters"),
+];
+
+// An account without a password confirms with a code sent to its phone.
 const deleteAccountValidationRules = [
-  body("password").isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
+  codeRule(body("code").if(body("code").exists())),
+  body("password").if(body("code").not().exists()).isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
 ];
 
 module.exports = {
+  indianMobileRule,
+  phoneValidationRules,
+  phoneCodeValidationRules,
+  phoneRegisterValidationRules,
+  termsVersionRule,
   updateProfileValidationRules,
   deleteAccountValidationRules,
   forgotPasswordValidationRules,

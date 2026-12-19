@@ -22,6 +22,7 @@ import { ExpiringDocumentsSection } from './components/ExpiringDocumentsSection'
 import { DocumentFormModal } from './components/DocumentFormModal';
 import { DocumentDetailModal } from './components/DocumentDetailModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function DocumentsPage() {
   const { user } = useAuth();
@@ -75,9 +76,9 @@ export function DocumentsPage() {
   /**
    * 1. Fetch All Documents with Search and Filters
    */
-  const fetchDocuments = useCallback(async () => {
+  const fetchDocuments = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingDocuments(true);
+    if (quiet !== true) setIsLoadingDocuments(true);
     setError(null);
     try {
       const params = {};
@@ -100,9 +101,9 @@ export function DocumentsPage() {
   /**
    * 2. Fetch Emergency Quick-Access Documents
    */
-  const fetchEmergencyDocuments = useCallback(async () => {
+  const fetchEmergencyDocuments = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingEmergency(true);
+    if (quiet !== true) setIsLoadingEmergency(true);
     try {
       const data = await careDocumentsApi.getEmergencyDocuments(activeCircleId);
       setEmergencyDocuments(data.documents || []);
@@ -116,9 +117,9 @@ export function DocumentsPage() {
   /**
    * 3. Fetch Expiring & Expired Documents Telemetry
    */
-  const fetchExpiringDocuments = useCallback(async () => {
+  const fetchExpiringDocuments = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingExpiring(true);
+    if (quiet !== true) setIsLoadingExpiring(true);
     try {
       const data = await careDocumentsApi.getExpiringDocuments(activeCircleId, 30);
       setExpiringData(data);
@@ -135,6 +136,11 @@ export function DocumentsPage() {
     fetchEmergencyDocuments();
     fetchExpiringDocuments();
   }, [fetchDocuments, fetchEmergencyDocuments, fetchExpiringDocuments]);
+  useWhenChanged(['documents'], () => {
+    fetchDocuments(true);
+    fetchEmergencyDocuments(true);
+    fetchExpiringDocuments(true);
+  });
 
   /**
    * Handle Open View Document (triggers backend VIEW audit logging)
@@ -191,7 +197,7 @@ export function DocumentsPage() {
     try {
       if (editingDocument) {
         const docId = editingDocument._id || editingDocument.id;
-        await careDocumentsApi.updateDocument(activeCircleId, docId, payload);
+        await careDocumentsApi.updateDocument(activeCircleId, docId, { ...payload, editVersion: editingDocument.editVersion });
         toast.success('Document updated successfully');
       } else if (isFileUpload) {
         await careDocumentsApi.uploadDocumentFile(activeCircleId, payload);
@@ -212,6 +218,7 @@ export function DocumentsPage() {
       ]);
     } catch (err) {
       toast.error(err.message || 'Failed to save document');
+      if (err.code === 'EDIT_CONFLICT') fetchDocuments(true);
     } finally {
       setIsSaving(false);
     }

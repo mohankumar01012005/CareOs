@@ -1,11 +1,13 @@
 const CareTask = require("../models/CareTask");
 const CareCircleMember = require("../models/CareCircleMember");
 const { notifyUsers } = require("../utils/notify.util");
+const { createOnce, timeFromPhone } = require("../utils/phoneEntry.util");
 const {
   TASK_STATUS,
   CAREOS_ROLES,
   MEMBERSHIP_STATUS,
 } = require("../constants/roles");
+const { claimEdit } = require("../utils/changes.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -43,6 +45,7 @@ const createTask = async (req, res, next) => {
       exactTime,
       assignedTo,
       location,
+      id,
     } = req.body;
 
     // If assignedTo is provided, verify assignee is an ACTIVE member of this care circle
@@ -62,7 +65,7 @@ const createTask = async (req, res, next) => {
       }
     }
 
-    const task = new CareTask({
+    const fields = {
       careCircle: circleId,
       careRecipient: careRecipientId,
       title,
@@ -76,10 +79,10 @@ const createTask = async (req, res, next) => {
       assignedTo: assignedTo || null,
       location: location || null,
       createdBy: req.userId,
-    });
+    };
 
-    await task.save();
-    if (assignedTo) await notifyAssignee(req, task, assignedTo);
+    const { doc: task, isNew } = await createOnce(CareTask, id, fields, "createdBy");
+    if (isNew && assignedTo) await notifyAssignee(req, task, assignedTo);
     await task.populate("assignedTo", "name email");
     await task.populate("createdBy", "name email");
 
@@ -268,6 +271,7 @@ const updateTask = async (req, res, next) => {
       }
     });
 
+    await claimEdit(task, req.body.editVersion);
     await task.save();
     const newAssignee = task.assignedTo ? task.assignedTo.toString() : null;
     if (newAssignee && newAssignee !== previousAssignee) await notifyAssignee(req, task, newAssignee);
@@ -293,7 +297,7 @@ const updateTask = async (req, res, next) => {
 const updateTaskStatus = async (req, res, next) => {
   try {
     const { circleId, taskId } = req.params;
-    const { status, completionNotes } = req.body;
+    const { status, completionNotes, completedAt } = req.body;
 
     const task = await CareTask.findOne({
       _id: taskId,
@@ -308,11 +312,15 @@ const updateTaskStatus = async (req, res, next) => {
       });
     }
 
+    // Marked done twice (two people, or sent again after a lost reply): the first one keeps the credit.
+    const alreadyDone = task.status === TASK_STATUS.COMPLETED;
     task.status = status;
 
     if (status === TASK_STATUS.COMPLETED) {
-      task.completedBy = req.userId;
-      task.completedAt = new Date();
+      if (!alreadyDone) {
+        task.completedBy = req.userId;
+        task.completedAt = timeFromPhone(completedAt);
+      }
       if (completionNotes !== undefined) {
         task.completionNotes = completionNotes;
       }
@@ -486,7 +494,7 @@ const getCaregiverWorkload = async (req, res, next) => {
         workloadMap.set(m.user._id.toString(), {
           userId: m.user._id,
           name: m.user.name,
-          email: m.user.email,
+          email: m.user.toJSON().email,
           role: m.role,
           totalAssigned: 0,
           pendingTasks: 0,

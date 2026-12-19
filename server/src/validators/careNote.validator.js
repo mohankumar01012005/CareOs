@@ -1,4 +1,5 @@
 const { body, param } = require("express-validator");
+const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const {
   NOTE_CATEGORIES,
   NOTE_SHIFTS,
@@ -15,6 +16,8 @@ const noteIdParamValidationRules = [
 ];
 
 const createNoteValidationRules = [
+  ...phoneEntryRules("writtenAt"),
+
   body("content")
     .trim()
     .notEmpty()

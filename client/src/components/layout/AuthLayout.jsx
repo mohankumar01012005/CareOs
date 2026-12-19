@@ -36,6 +36,11 @@ export function AuthLayout() {
         <p className="text-xs text-on-surface-variant/80">
           CareOS is designed for families, caregivers, and doctors to coordinate elderly care with clarity and compassion.
         </p>
+        <p className="text-xs mt-2">
+          <Link to="/terms" className="font-bold text-primary hover:underline">
+            Terms & Privacy
+          </Link>
+        </p>
       </footer>
     </div>
   );

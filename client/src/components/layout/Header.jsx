@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useCareCircle } from '../../hooks/useCareCircle';
 import { Icon } from '../ui/Icon';
+import { NotificationBell } from './NotificationBell';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { ROLE_LABELS, ROLE_BADGE_VARIANTS } from '../../constants/roles';
@@ -90,6 +91,8 @@ export function Header({ onMenuToggle }) {
           </button>
         </div>
 
+        <NotificationBell />
+
         {/* User Profile Trigger & Menu */}
         <div className="relative">
           <button
@@ -113,7 +116,7 @@ export function Header({ onMenuToggle }) {
             <div className="absolute right-0 top-full mt-2 w-56 bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-4 py-2 border-b border-outline-variant/30">
                 <p className="text-xs font-bold text-on-surface truncate">{user?.name}</p>
-                <p className="text-[11px] text-on-surface-variant truncate">{user?.email}</p>
+                <p className="text-[11px] text-on-surface-variant truncate">{user?.email || user?.phone}</p>
                 {activeRole && (
                   <div className="mt-1.5">
                     <Badge

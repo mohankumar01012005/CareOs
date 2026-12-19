@@ -153,6 +153,8 @@ const clinicalBaselineSchema = new mongoose.Schema(
       maxlength: [1000, "Notes cannot exceed 1000 characters"],
       default: null,
     },
+    // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
+    editVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

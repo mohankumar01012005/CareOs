@@ -1,6 +1,7 @@
 const Notification = require("../models/Notification");
 const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
+const { formatClock } = require("./clock.util");
 const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 
 /**
@@ -13,18 +14,14 @@ const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constan
 const PUSH_TIMEOUT_MS = 4000;
 const PUSH_BATCH = 100;
 
-/** "20:30" -> "8:30 PM", as the app shows it. */
-const formatClock = (time) => {
-  const [hour, minute] = time.split(":");
-  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? "PM" : "AM"}`;
-};
-
 const PUSH_TEXT = {
   en: {
     TASK_ASSIGNED: ["New task for you", (d) => `${d.actorName} gave you a task for ${d.patientName}.`],
     NOTE_URGENT: ["Urgent note", (d) => `${d.actorName} wrote an urgent note about ${d.patientName}.`],
     VITAL_ABNORMAL: ["Health reading needs attention", (d) => `Please check ${d.patientName}'s new reading.`],
     MEMBER_JOINED: ["New family member", (d) => `${d.actorName} joined ${d.patientName}'s family group.`],
+    SOS: ["🆘 SOS: help needed", (d) => `${d.actorName} needs help now (${d.patientName}'s family). Open CareOS or call.`],
+    SOS_OVER: ["SOS is over", (d) => `${d.actorName} marked the SOS in ${d.patientName}'s family as over.`],
     DOSE_MISSED: ["Medicine not marked as given", (d) => `${d.patientName}'s ${formatClock(d.time)} medicine is not marked as given yet. Please check.`],
   },
   hi: {
@@ -32,6 +29,8 @@ const PUSH_TEXT = {
     NOTE_URGENT: ["ज़रूरी नोट", (d) => `${d.actorName} ने ${d.patientName} के बारे में ज़रूरी नोट लिखा है।`],
     VITAL_ABNORMAL: ["रीडिंग पर ध्यान दें", (d) => `कृपया ${d.patientName} की नई रीडिंग देखें।`],
     MEMBER_JOINED: ["परिवार में नया सदस्य", (d) => `${d.actorName} अब ${d.patientName} के परिवार समूह में हैं।`],
+    SOS: ["🆘 SOS: मदद चाहिए", (d) => `${d.actorName} को अभी मदद चाहिए (${d.patientName} का परिवार)। CareOS खोलें या फ़ोन करें।`],
+    SOS_OVER: ["SOS ख़त्म हुआ", (d) => `${d.actorName} ने ${d.patientName} के परिवार का SOS ख़त्म किया।`],
     DOSE_MISSED: ["दवा दी गई या नहीं?", (d) => `${d.patientName} की ${formatClock(d.time)} की दवा अभी तक "दी गई" नहीं की गई है। कृपया देखें।`],
   },
 };
@@ -51,13 +50,15 @@ const sendPush = async (saved) => {
         body: body(n.data),
         sound: "default",
         priority: "high",
-        channelId: "family",
+        // The louder "sos" channel is made by app versions that know SOS; on others Android uses its default one.
+        channelId: n.type === "SOS" ? "sos" : "family",
         data: {
           id: n._id.toString(),
           // "MEDICINE" opens the Medicines screen, also in app versions older than this alert.
           type: n.type === "DOSE_MISSED" ? "MEDICINE" : n.type,
           circleId: n.careCircle.toString(),
           ...(n.data.taskId && { taskId: n.data.taskId }),
+          ...(n.data.sosId && { sosId: n.data.sosId }),
         },
       };
     });

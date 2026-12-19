@@ -8,6 +8,7 @@ const careTaskRoutes = require("./careTask.routes");
 const careNoteRoutes = require("./careNote.routes");
 const careDocumentRoutes = require("./careDocument.routes");
 const healthTrackerRoutes = require("./healthTracker.routes");
+const sosRoutes = require("./sos.routes");
 const { authenticate } = require("../middleware/auth.middleware");
 const {
   verifyCircleMembership,
@@ -22,6 +23,7 @@ const {
   memberIdParamValidationRules,
   updateMemberRoleValidationRules,
 } = require("../validators/careCircle.validator");
+const { getChanges, trackChanges } = require("../utils/changes.util");
 const { CARETAKER_ROLES } = require("../constants/roles");
 const {
   createInvitationValidationRules,
@@ -47,6 +49,15 @@ router.post(
  * @access  Private (Authenticated User)
  */
 router.get("/", authenticate, careCircleController.getUserCareCircles);
+
+router.use("/:circleId", trackChanges);
+
+/**
+ * @route   GET /api/care-circles/:circleId/changes
+ * @desc    How many times each section changed. Open apps check this and reload only what changed
+ * @access  Private (Circle Member Only)
+ */
+router.get("/:circleId/changes", authenticate, circleIdParamValidationRules, validate, verifyCircleMembership, getChanges);
 
 /**
  * @route   GET /api/care-circles/:circleId
@@ -203,6 +214,9 @@ router.use("/:circleId/documents", careDocumentRoutes);
  * Base path: /api/care-circles/:circleId/health
  */
 router.use("/:circleId/health", healthTrackerRoutes);
+
+// Ask the family for help (see sos.controller.js)
+router.use("/:circleId/sos", sosRoutes);
 
 module.exports = router;
 

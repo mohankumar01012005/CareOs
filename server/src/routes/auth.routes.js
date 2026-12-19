@@ -3,6 +3,7 @@ const router = express.Router();
 
 const authController = require("../controllers/auth.controller");
 const accountController = require("../controllers/account.controller");
+const phoneAuth = require("../controllers/phoneAuth.controller");
 const { authenticate } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
 const {
@@ -14,6 +15,9 @@ const {
   resetPasswordValidationRules,
   updateProfileValidationRules,
   deleteAccountValidationRules,
+  phoneValidationRules,
+  phoneCodeValidationRules,
+  phoneRegisterValidationRules,
 } = require("../validators/auth.validator");
 
 /**
@@ -108,5 +112,13 @@ router.patch("/me", authenticate, updateProfileValidationRules, validate, accoun
  * @access  Private
  */
 router.delete("/me", authenticate, deleteAccountValidationRules, validate, accountController.deleteAccount);
+
+// Log in with a phone number and an SMS code (see phoneAuth.controller.js)
+router.get("/options", phoneAuth.getOptions);
+router.post("/phone/send-code", phoneValidationRules, validate, phoneAuth.sendCode);
+router.post("/phone/verify", phoneCodeValidationRules, validate, phoneAuth.verifyCode);
+router.post("/phone/register", phoneRegisterValidationRules, validate, phoneAuth.registerWithPhone);
+router.post("/phone/link", authenticate, phoneCodeValidationRules, validate, phoneAuth.linkPhone);
+router.delete("/phone/link", authenticate, phoneAuth.unlinkPhone);
 
 module.exports = router;

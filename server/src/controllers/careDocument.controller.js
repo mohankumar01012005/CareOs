@@ -18,6 +18,7 @@ const {
   getPresignedDownloadUrl,
   deleteFileFromS3,
 } = require("../utils/s3.util");
+const { claimEdit } = require("../utils/changes.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD format
@@ -789,6 +790,7 @@ const updateDocument = async (req, res, next) => {
       details: "Document metadata updated",
     });
 
+    await claimEdit(document, req.body.editVersion);
     await document.save();
     await document.populate("uploadedBy", "name email profilePhoto");
 

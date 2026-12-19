@@ -24,6 +24,7 @@ import {
   TASK_TIME_SLOT_LABELS,
   TASK_STATUS,
 } from '../../constants/roles';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function TasksPage() {
   const { activeCircleId, activeCircle, activeRecipient, permissions } = useCareCircle();
@@ -72,10 +73,12 @@ export function TasksPage() {
   /**
    * Load tasks from backend
    */
-  const loadTasks = useCallback(async () => {
+  const loadTasks = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoading(true);
-    setError(null);
+    if (quiet !== true) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const params = {};
@@ -108,7 +111,7 @@ export function TasksPage() {
       setTasks(data?.tasks || []);
     } catch (err) {
       console.error('Failed to load care tasks:', err);
-      setError(err.message || 'Unable to load care tasks.');
+      if (quiet !== true) setError(err.message || 'Unable to load care tasks.');
     } finally {
       setIsLoading(false);
     }
@@ -129,6 +132,8 @@ export function TasksPage() {
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
+  useWhenChanged(['tasks'], () => loadTasks(true));
+  useWhenChanged(['circle'], loadCircleMembers);
 
   /**
    * Create or update task handler
@@ -138,7 +143,16 @@ export function TasksPage() {
 
     if (editingTask) {
       const taskId = editingTask.id || editingTask._id;
-      const res = await careTaskApi.updateTask(activeCircleId, taskId, taskPayload);
+      let res;
+      try {
+        res = await careTaskApi.updateTask(activeCircleId, taskId, { ...taskPayload, editVersion: editingTask.editVersion });
+      } catch (err) {
+        if (err.code === 'EDIT_CONFLICT') {
+          setSelectedTaskDetail(null); // shows the old version
+          loadTasks(true);
+        }
+        throw err;
+      }
       toast.success('Task updated successfully.');
       if (selectedTaskDetail && (selectedTaskDetail.id || selectedTaskDetail._id) === taskId) {
         setSelectedTaskDetail(res.task);

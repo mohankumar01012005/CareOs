@@ -1,0 +1,42 @@
+import { ROLE_LABELS } from '../constants/roles.js';
+import { VITALS } from './vitals.js';
+
+const clock = (time) => {
+  const [h, m] = String(time || '').split(':').map(Number);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) return '';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
+/** Text, icon and page for one entry of the bell list. Null for a type this version does not know. */
+export function describeNotification({ type, data = {} }) {
+  const who = data.actorName || 'Someone';
+  const patient = data.patientName || 'the patient';
+  switch (type) {
+    case 'TASK_ASSIGNED':
+      return { title: `${who} gave you a task for ${patient}`, detail: data.taskTitle, icon: 'check_box', path: '/tasks' };
+    case 'NOTE_URGENT':
+      return { title: `${who} wrote an urgent note about ${patient}`, detail: 'Open to read', icon: 'edit_note', path: '/notes' };
+    case 'VITAL_ABNORMAL':
+      return {
+        title: `${patient}'s new reading needs attention`,
+        detail: VITALS[data.vitalType]?.label,
+        icon: 'vital_signs',
+        path: '/health',
+      };
+    case 'MEMBER_JOINED':
+      return { title: `${who} joined ${patient}'s family`, detail: ROLE_LABELS[data.role], icon: 'group_add', path: '/circle' };
+    case 'DOSE_MISSED':
+      return {
+        title: `${patient}'s ${clock(data.time)} medicine was not marked as given`,
+        detail: data.medicines,
+        icon: 'medication',
+        path: '/medicines',
+      };
+    case 'SOS':
+      return { title: `SOS: ${who} needs help`, detail: patient, icon: 'emergency', path: '/dashboard' };
+    case 'SOS_OVER':
+      return { title: `${who} marked the SOS as over`, detail: patient, icon: 'check_circle', path: '/dashboard' };
+    default:
+      return null;
+  }
+}
