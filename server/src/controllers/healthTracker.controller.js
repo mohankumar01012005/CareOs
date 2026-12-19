@@ -1,6 +1,7 @@
 const VitalReading = require("../models/VitalReading");
 const SymptomLog = require("../models/SymptomLog");
 const ClinicalBaseline = require("../models/ClinicalBaseline");
+const { findRangeProblem } = require("../utils/normalRange.util");
 const Medication = require("../models/Medication");
 const DoseLog = require("../models/DoseLog");
 const CareNote = require("../models/CareNote");
@@ -14,6 +15,8 @@ const {
 } = require("../constants/roles");
 const { evaluateVitalDeviation } = require("../utils/vitalDeviation.util");
 const { notifyCarers } = require("../utils/notify.util");
+const { createOnce, timeFromPhone } = require("../utils/phoneEntry.util");
+const { claimEdit } = require("../utils/changes.util");
 
 // Old readings typed in later (e.g. from a paper diary) should not alert anyone.
 const ALERT_IF_NEWER_THAN_MS = 24 * 60 * 60 * 1000;
@@ -40,6 +43,7 @@ const createVitalReading = async (req, res, next) => {
       measurements,
       notes,
       deviceSource,
+      id,
     } = req.body;
 
     // Fetch recipient baseline (if custom configured)
@@ -55,21 +59,22 @@ const createVitalReading = async (req, res, next) => {
       baseline
     );
 
-    const vitalReading = await VitalReading.create({
+    const fields = {
       careCircle: circleId,
       careRecipient: recipientId,
       recordedBy: userId,
       vitalType,
-      recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
+      recordedAt: timeFromPhone(recordedAt),
       measurements,
       isAbnormal,
       alertSeverity,
       abnormalReasons,
       notes: notes || null,
       deviceSource: deviceSource || "manual",
-    });
+    };
+    const { doc: vitalReading, isNew } = await createOnce(VitalReading, id, fields, "recordedBy");
 
-    if (isAbnormal && Date.now() - vitalReading.recordedAt.getTime() < ALERT_IF_NEWER_THAN_MS) {
+    if (isNew && isAbnormal && Date.now() - vitalReading.recordedAt.getTime() < ALERT_IF_NEWER_THAN_MS) {
       await notifyCarers({
         careCircle: req.careCircle,
         actor: req.user,
@@ -582,9 +587,10 @@ const createSymptomLog = async (req, res, next) => {
       bodyLocation,
       triggers,
       notes,
+      id,
     } = req.body;
 
-    const symptomLog = await SymptomLog.create({
+    const fields = {
       careCircle: circleId,
       careRecipient: recipientId,
       recordedBy: userId,
@@ -592,13 +598,14 @@ const createSymptomLog = async (req, res, next) => {
       symptomName,
       severity: severity || undefined,
       severityScore: severityScore !== undefined ? severityScore : null,
-      onsetTime: onsetTime ? new Date(onsetTime) : new Date(),
+      onsetTime: timeFromPhone(onsetTime),
       durationHours: durationHours !== undefined ? durationHours : null,
       isOngoing: isOngoing !== undefined ? isOngoing : true,
       bodyLocation: bodyLocation || null,
       triggers: Array.isArray(triggers) ? triggers : [],
       notes: notes || null,
-    });
+    };
+    const { doc: symptomLog } = await createOnce(SymptomLog, id, fields, "recordedBy");
 
     await symptomLog.populate("recordedBy", "name email fullName");
 
@@ -951,6 +958,12 @@ const upsertClinicalBaseline = async (req, res, next) => {
 
     if (notes !== undefined) baseline.notes = notes;
 
+    const problem = findRangeProblem(baseline);
+    if (problem) {
+      return res.status(400).json({ success: false, code: "VALIDATION_ERROR", ...problem });
+    }
+
+    await claimEdit(baseline, req.body.editVersion);
     await baseline.save();
     await baseline.populate("configuredBy", "name email fullName");
 

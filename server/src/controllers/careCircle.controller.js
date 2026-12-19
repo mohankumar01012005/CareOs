@@ -7,6 +7,7 @@ const {
   CIRCLE_STATUS,
   MEMBERSHIP_STATUS,
 } = require("../constants/roles");
+const { claimEdit } = require("../utils/changes.util");
 
 /**
  * Create a new Care Circle and Care Recipient
@@ -141,6 +142,7 @@ const getUserCareCircles = async (req, res, next) => {
       joinedAt: m.joinedAt,
       createdAt: m.careCircle.createdAt,
       careRecipient: m.careCircle.careRecipient,
+      editVersion: m.careCircle.editVersion,
     }));
 
     return res.status(200).json({
@@ -282,6 +284,7 @@ const updateCareCircle = async (req, res, next) => {
     await careCircle.validate();
     await careRecipient.validate();
 
+    await claimEdit(careCircle, req.body.editVersion);
     if (careRecipient.isModified()) await careRecipient.save();
     if (careCircle.isModified("name")) await careCircle.save();
 

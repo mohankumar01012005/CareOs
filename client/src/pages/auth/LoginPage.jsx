@@ -7,6 +7,8 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
+import { PhoneLogin } from '../../components/auth/PhoneLogin';
+import { usePhoneLoginAvailable } from '../../hooks/usePhoneLoginAvailable';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -23,6 +25,9 @@ export function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const phoneLogin = usePhoneLoginAvailable();
+  const [byPhone, setByPhone] = useState(false);
+
   const from = location.state?.from?.pathname;
 
   const handleChange = (e) => {
@@ -31,6 +36,22 @@ export function LoginPage() {
       [e.target.name]: e.target.value,
     }));
     if (errorMessage) setErrorMessage('');
+  };
+
+  const openApp = async () => {
+    toast.success('Welcome to CareOS!');
+
+    // Load user's care circles to determine appropriate destination
+    const userCircles = await refreshCircles();
+    if (userCircles && userCircles.length > 0) {
+      const destination =
+        from && from !== '/login' && from !== '/onboarding/create-circle'
+          ? from
+          : '/dashboard';
+      navigate(destination, { replace: true });
+    } else {
+      navigate('/onboarding/create-circle', { replace: true });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -46,19 +67,7 @@ export function LoginPage() {
 
     try {
       await login(cleanEmail, formData.password);
-      toast.success('Welcome back!');
-
-      // Load user's care circles to determine appropriate destination
-      const userCircles = await refreshCircles();
-      if (userCircles && userCircles.length > 0) {
-        const destination =
-          from && from !== '/login' && from !== '/onboarding/create-circle'
-            ? from
-            : '/dashboard';
-        navigate(destination, { replace: true });
-      } else {
-        navigate('/onboarding/create-circle', { replace: true });
-      }
+      await openApp();
     } catch (err) {
       setErrorMessage(err.message || 'Invalid email or password.');
     } finally {
@@ -84,6 +93,9 @@ export function LoginPage() {
         </div>
       )}
 
+      {byPhone ? (
+        <PhoneLogin onDone={openApp} />
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           label="Email Address"
@@ -142,6 +154,22 @@ export function LoginPage() {
           </Button>
         </div>
       </form>
+      )}
+
+      {phoneLogin && (
+        <Button
+          variant="outline"
+          size="lg"
+          icon={byPhone ? 'mail' : 'call'}
+          className="w-full mt-4"
+          onClick={() => {
+            setErrorMessage('');
+            setByPhone(!byPhone);
+          }}
+        >
+          {byPhone ? 'Sign in with email' : 'Sign in with phone number'}
+        </Button>
+      )}
 
       <div className="mt-6 pt-6 border-t border-outline-variant/30 text-center space-y-3">
         <p className="text-xs text-on-surface-variant">

@@ -2,6 +2,12 @@ import { STORAGE_KEYS } from '../constants/storage';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
+/** Give up after 30 seconds (2 minutes for files), so a weak network never leaves a button loading forever. */
+function timedFetch(url, config) {
+  const limit = config?.body instanceof FormData ? 120000 : 30000;
+  return fetch(url, { ...config, signal: AbortSignal.timeout(limit) });
+}
+
 /**
  * In-flight refresh promise to prevent duplicate refresh requests
  */
@@ -21,9 +27,12 @@ function onRefreshed(token) {
  * Format error message from API response data
  */
 function extractErrorMessage(data, status) {
+  if (data?.code === 'EDIT_CONFLICT') {
+    return 'Not saved. Someone else changed this while you were editing. Close this window and open it again to see the new version.';
+  }
   if (!data) {
     if (status === 502 || status === 503 || status === 504) {
-      return 'Unable to connect to CareOS server. Please make sure the server is running.';
+      return 'Could not reach CareOS. Check your internet and try again.';
     }
     return `Request failed with status ${status}`;
   }
@@ -68,9 +77,9 @@ export async function apiClient(endpoint, options = {}) {
   try {
     let response;
     try {
-      response = await fetch(url, config);
+      response = await timedFetch(url, config);
     } catch (networkErr) {
-      const error = new Error('Unable to connect to CareOS server. Please make sure the server is running.');
+      const error = new Error('Could not reach CareOS. Check your internet and try again.');
       error.isNetworkError = true;
       error.originalError = networkErr;
       throw error;
@@ -90,7 +99,7 @@ export async function apiClient(endpoint, options = {}) {
           isRefreshing = true;
 
           try {
-            const refreshRes = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+            const refreshRes = await timedFetch(`${API_BASE_URL}/api/auth/refresh`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ refreshToken }),
@@ -138,7 +147,7 @@ export async function apiClient(endpoint, options = {}) {
                   Authorization: `Bearer ${newToken}`,
                 },
               };
-              const retryRes = await fetch(url, retryConfig);
+              const retryRes = await timedFetch(url, retryConfig);
               const retryData = await retryRes.json();
               if (!retryRes.ok) {
                 const message = extractErrorMessage(retryData, retryRes.status);
@@ -174,7 +183,7 @@ export async function apiClient(endpoint, options = {}) {
         textBody.includes('proxy error') ||
         response.status >= 502
       ) {
-        const error = new Error('Unable to connect to CareOS server. Please make sure the server is running.');
+        const error = new Error('Could not reach CareOS. Check your internet and try again.');
         error.status = response.status;
         error.isNetworkError = true;
         throw error;
@@ -187,6 +196,7 @@ export async function apiClient(endpoint, options = {}) {
       error.status = response.status;
       error.code = data?.code;
       error.errors = data?.errors;
+      error.data = data?.data;
       throw error;
     }
 
@@ -197,7 +207,7 @@ export async function apiClient(endpoint, options = {}) {
       error.message?.includes('Failed to fetch') ||
       error.message?.includes('NetworkError')
     ) {
-      error.message = 'Unable to connect to CareOS server. Please make sure the server is running.';
+      error.message = 'Could not reach CareOS. Check your internet and try again.';
     }
     throw error;
   }

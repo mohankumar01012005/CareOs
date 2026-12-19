@@ -22,13 +22,20 @@ import { MedicationsPage } from './pages/medications/MedicationsPage';
 import { CareNotesPage } from './pages/notes/CareNotesPage';
 import { DocumentsPage } from './pages/documents/DocumentsPage';
 import { CareCirclePage } from './pages/circle/CareCirclePage';
-import { SlicePlaceholderPage } from './pages/placeholder/SlicePlaceholderPage';
+import { HealthPage } from './pages/health/HealthPage';
+import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
+import { LegalPage } from './pages/legal/LegalPage';
 import { NotFoundPage } from './pages/errors/NotFoundPage';
 import { ForbiddenPage } from './pages/errors/ForbiddenPage';
 
 export default function App() {
   return (
     <Routes>
+      {/* Public, for everyone */}
+      <Route path="/terms" element={<LegalPage tab="terms" />} />
+      <Route path="/privacy" element={<LegalPage tab="privacy" />} />
+
       {/* Guest / Auth Routes */}
       <Route element={<AuthLayout />}>
         <Route
@@ -84,43 +91,13 @@ export default function App() {
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/medicines" element={<MedicationsPage />} />
 
-        <Route
-          path="/health"
-          element={
-            <SlicePlaceholderPage
-              title="Health & Biometrics Telemetry"
-              description="Record blood pressure, blood glucose, heart rate, SpO2, symptoms, and generate clinical Doctor's Briefs."
-              icon="vital_signs"
-              sliceNumber="Health & Symptoms Slice"
-            />
-          }
-        />
+        <Route path="/health" element={<HealthPage />} />
         <Route path="/notes" element={<CareNotesPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/circle" element={<CareCirclePage />} />
 
-        <Route
-          path="/notifications"
-          element={
-            <SlicePlaceholderPage
-              title="Notifications"
-              description="View vital alerts, missed dose warnings, and task assignment notifications."
-              icon="notifications"
-              sliceNumber="Notifications Slice"
-            />
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <SlicePlaceholderPage
-              title="Settings & Profile"
-              description="Manage your account profile, notification preferences, and care circle configuration."
-              icon="settings"
-              sliceNumber="Settings Slice"
-            />
-          }
-        />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
       {/* Error Routes */}

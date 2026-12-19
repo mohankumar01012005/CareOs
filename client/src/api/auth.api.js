@@ -18,10 +18,10 @@ export const authApi = {
   /**
    * Register a new Main Caretaker
    */
-  async register({ name, email, password, phone }) {
+  async register({ name, email, password, phone, termsVersion }) {
     const response = await apiClient('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password, phone }),
+      body: JSON.stringify({ name, email, password, phone, termsVersion }),
     });
     return response.data;
   },
@@ -46,6 +46,37 @@ export const authApi = {
       body: JSON.stringify({ email, code, password }),
     });
     return response.data;
+  },
+
+  /**
+   * What the login page can offer: { phoneLogin }
+   */
+  async getOptions() {
+    return (await apiClient('/api/auth/options', { method: 'GET' })).data;
+  },
+
+  /**
+   * Phone login: send a code by SMS, check it, create an account for a new number
+   */
+  async sendPhoneCode(phone) {
+    return (await apiClient('/api/auth/phone/send-code', { method: 'POST', body: JSON.stringify({ phone }) })).data;
+  },
+  async verifyPhoneCode(phone, code) {
+    return (await apiClient('/api/auth/phone/verify', { method: 'POST', body: JSON.stringify({ phone, code }) })).data;
+  },
+  async registerWithPhone({ signupToken, name, termsVersion }) {
+    const body = JSON.stringify({ signupToken, name, termsVersion });
+    return (await apiClient('/api/auth/phone/register', { method: 'POST', body })).data;
+  },
+
+  /**
+   * Turn phone login on or off for my account
+   */
+  async linkPhone(phone, code) {
+    return (await apiClient('/api/auth/phone/link', { method: 'POST', body: JSON.stringify({ phone, code }) })).data;
+  },
+  async unlinkPhone() {
+    return (await apiClient('/api/auth/phone/link', { method: 'DELETE' })).data;
   },
 
   /**
@@ -75,6 +106,28 @@ export const authApi = {
   async getMe() {
     const response = await apiClient('/api/auth/me', {
       method: 'GET',
+    });
+    return response.data;
+  },
+
+  /**
+   * Change my name and phone ("" clears the phone)
+   */
+  async updateProfile({ name, phone, smsReminders }) {
+    const response = await apiClient('/api/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ name, phone, smsReminders }),
+    });
+    return response.data;
+  },
+
+  /**
+   * Delete my account. proof: { password }, or { code } from an SMS for an account without a password
+   */
+  async deleteAccount(proof) {
+    const response = await apiClient('/api/auth/me', {
+      method: 'DELETE',
+      body: JSON.stringify(proof),
     });
     return response.data;
   },

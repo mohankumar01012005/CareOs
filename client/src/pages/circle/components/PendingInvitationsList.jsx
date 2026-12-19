@@ -4,6 +4,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { invitedName } from '../../../utils/phone';
 import {
   ROLE_LABELS,
   ROLE_BADGE_VARIANTS,
@@ -65,13 +66,13 @@ export function PendingInvitationsList({
           >
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center shrink-0 mt-0.5 text-primary">
-                <Icon name="mail" size={20} />
+                <Icon name={inv.phone ? 'call' : 'mail'} size={20} />
               </div>
 
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-serif text-sm font-bold text-on-surface truncate">
-                    {inv.email}
+                    {invitedName(inv)}
                   </span>
                   <Badge variant={ROLE_BADGE_VARIANTS[inv.role] || 'primary'} size="sm">
                     {ROLE_LABELS[inv.role] || inv.role}

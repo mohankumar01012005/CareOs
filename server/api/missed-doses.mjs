@@ -5,6 +5,6 @@ import job from "../src/jobs/missedDoses.js";
 
 export const POST = handleSchedule(async () => {
   await db.connectDB();
-  const { alerts, people } = await job.runMissedDoses();
-  console.log(`Missed doses: ${alerts} alerts to ${people} people`);
+  const { alerts, people, texts } = await job.runMissedDoses();
+  console.log(`Missed doses: ${alerts} alerts to ${people} people, ${texts} texts`);
 });

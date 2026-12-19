@@ -13,21 +13,35 @@ const ClinicalBaseline = require("../models/ClinicalBaseline");
 const DoseLog = require("../models/DoseLog");
 const Medication = require("../models/Medication");
 const Notification = require("../models/Notification");
+const ReminderSms = require("../models/ReminderSms");
+const SosAlert = require("../models/SosAlert");
 const SymptomLog = require("../models/SymptomLog");
 const VitalReading = require("../models/VitalReading");
 const RefreshToken = require("../models/RefreshToken");
 const PushDevice = require("../models/PushDevice");
 const PasswordReset = require("../models/PasswordReset");
+const PhoneCode = require("../models/PhoneCode");
+const CircleChange = require("../models/CircleChange");
+const { bumpChange } = require("../utils/changes.util");
+const { takePhoneCode } = require("./phoneAuth.controller");
 const { CAREOS_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 const { deleteFileFromS3, S3_DOCUMENT_BUCKET } = require("../utils/s3.util");
 
 /**
- * Change my name and/or phone.
- * PATCH /api/auth/me  Body: { name?, phone? }  (phone "" or null clears it)
+ * Change my name, phone and/or SMS reminders.
+ * PATCH /api/auth/me  Body: { name?, phone?, smsReminders? }  (phone "" or null clears it)
  */
 const updateProfile = async (req, res, next) => {
   try {
-    const { name, phone } = req.body;
+    const { name, phone, smsReminders } = req.body;
+    if (smsReminders && !req.user.loginPhone) {
+      return res.status(409).json({
+        success: false,
+        message: "Please check your phone number with a code first.",
+        code: "PHONE_LOGIN_REQUIRED",
+      });
+    }
+    if (smsReminders !== undefined) req.user.smsReminders = smsReminders;
     if (name !== undefined) req.user.name = name.trim();
     if (phone !== undefined) req.user.phone = phone ? String(phone).trim() : null;
     await req.user.save();
@@ -44,6 +58,7 @@ const updateProfile = async (req, res, next) => {
 
 /** Everything a care circle owns, removed when its only member deletes their account. */
 const CIRCLE_DATA_MODELS = [
+  CircleChange,
   CareCircleInvitation,
   CareNote,
   CareTask,
@@ -51,6 +66,7 @@ const CIRCLE_DATA_MODELS = [
   DoseLog,
   Medication,
   Notification,
+  SosAlert,
   SymptomLog,
   VitalReading,
 ];
@@ -72,7 +88,7 @@ const deleteCircleWithData = async (circle) => {
 
 /**
  * Delete my account.
- * DELETE /api/auth/me  Body: { password }
+ * DELETE /api/auth/me  Body: { password }, or { code } (SMS code) for an account without a password
  *
  * - Main caretaker of a family that still has other members: refused (HAND_OVER_FIRST) until they
  *   make someone else main caretaker, so the family keeps its records.
@@ -84,8 +100,10 @@ const deleteCircleWithData = async (circle) => {
 const deleteAccount = async (req, res, next) => {
   try {
     const user = await User.findById(req.userId).select("+passwordHash");
-    const passwordOk = await bcrypt.compare(String(req.body.password || ""), user.passwordHash);
-    if (!passwordOk) {
+    if (!user.hasPassword) {
+      // Check who still needs a hand-over before using up the code.
+      req.needsCode = true;
+    } else if (!(await bcrypt.compare(String(req.body.password || ""), user.passwordHash))) {
       return res.status(400).json({
         success: false,
         message: "The password is not correct.",
@@ -129,6 +147,15 @@ const deleteAccount = async (req, res, next) => {
       });
     }
 
+    if (req.needsCode && !(await takePhoneCode(user.loginPhone, String(req.body.code || "")))) {
+      return res.status(400).json({
+        success: false,
+        message: "This code is wrong or has expired. Please ask for a new code.",
+        code: "PHONE_CODE_INVALID",
+        field: "code",
+      });
+    }
+
     for (const circle of soloCircles) {
       try {
         await deleteCircleWithData(circle);
@@ -148,17 +175,25 @@ const deleteAccount = async (req, res, next) => {
       { membershipStatus: MEMBERSHIP_STATUS.INACTIVE }
     );
 
+    const left = memberships.filter((m) => m.careCircle && !soloCircles.includes(m.careCircle));
+    await Promise.all(left.map((m) => bumpChange(m.careCircle._id, "circle")));
+
     await Promise.all([
       RefreshToken.deleteMany({ userId: user._id }),
       PushDevice.deleteMany({ user: user._id }),
       PasswordReset.deleteMany({ userId: user._id }),
       Notification.deleteMany({ user: user._id }),
+      SosAlert.deleteMany({ sentBy: user._id }), // has my location
+      ReminderSms.deleteMany({ user: user._id }),
+      user.loginPhone && PhoneCode.deleteOne({ phone: user.loginPhone }),
     ]);
 
     // Kept as an empty shell so old notes, doses and tasks still have an author ("Deleted user").
     user.name = "Deleted user";
     user.email = `deleted-${user._id}@deleted.invalid`;
     user.phone = null;
+    user.loginPhone = undefined;
+    user.smsReminders = false;
     user.profilePhoto = null;
     user.passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
     user.passwordChangedAt = new Date();

@@ -4,6 +4,7 @@ import { useCareCircle } from '../../hooks/useCareCircle';
 import { Icon } from '../ui/Icon';
 import { Avatar } from '../ui/Avatar';
 import { ROLE_LABELS } from '../../constants/roles';
+import { SosModal } from './SosModal';
 
 export function Sidebar({ isOpen, onClose }) {
   const navigate = useNavigate();
@@ -226,56 +227,8 @@ export function Sidebar({ isOpen, onClose }) {
         </div>
       </aside>
 
-      {/* SOS Modal Dialog */}
       {showSosModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm">
-          <div className="bg-surface-container-lowest rounded-2xl p-6 max-w-md w-full shadow-2xl border border-error/30 text-center animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-full bg-error-container text-error flex items-center justify-center mx-auto mb-3">
-              <Icon name="emergency" size={36} />
-            </div>
-            <h3 className="font-serif text-2xl font-bold text-on-surface">
-              Emergency Assistance
-            </h3>
-            <p className="text-sm text-on-surface-variant mt-2 leading-relaxed">
-              If {recipientName} requires immediate medical attention, call national emergency services or their emergency contact.
-            </p>
-
-            {activeRecipient?.emergencyContact?.phone && (
-              <div className="my-4 p-3 bg-error-container/30 border border-error/20 rounded-xl text-left">
-                <div className="text-xs font-bold uppercase tracking-wider text-error">
-                  Emergency Contact ({activeRecipient.emergencyContact.relationship || 'Primary'})
-                </div>
-                <div className="text-base font-bold text-on-surface mt-0.5">
-                  {activeRecipient.emergencyContact.name}
-                </div>
-                <a
-                  href={`tel:${activeRecipient.emergencyContact.phone}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline mt-1"
-                >
-                  <Icon name="call" size={16} />
-                  <span>{activeRecipient.emergencyContact.phone}</span>
-                </a>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 mt-5">
-              <button
-                type="button"
-                onClick={() => setShowSosModal(false)}
-                className="flex-1 py-2.5 text-sm font-semibold rounded-xl bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors"
-              >
-                Close
-              </button>
-              <a
-                href="tel:911"
-                className="flex-1 py-2.5 text-sm font-bold rounded-xl bg-error text-on-error hover:bg-error/90 transition-colors flex items-center justify-center gap-1"
-              >
-                <Icon name="call" size={18} />
-                <span>Call 911 / 112</span>
-              </a>
-            </div>
-          </div>
-        </div>
+        <SosModal circleId={activeCircleId} recipient={activeRecipient} onClose={() => setShowSosModal(false)} />
       )}
     </>
   );

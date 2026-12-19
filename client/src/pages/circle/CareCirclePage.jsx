@@ -13,6 +13,7 @@ import { MemberCard } from './components/MemberCard';
 import { InviteMemberModal } from './components/InviteMemberModal';
 import { PendingInvitationsList } from './components/PendingInvitationsList';
 import { RoleCapabilitiesCard } from './components/RoleCapabilitiesCard';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function CareCirclePage() {
   const { user } = useAuth();
@@ -44,9 +45,9 @@ export function CareCirclePage() {
     }, 4000);
   };
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoading(true);
+    if (quiet !== true) setIsLoading(true);
     setError(null);
     try {
       const detailsPromise = careCircleApi.getCareCircleDetails(activeCircleId);
@@ -71,6 +72,7 @@ export function CareCirclePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+  useWhenChanged(['circle'], () => loadData(true));
 
   const handleRevokeInvitation = async (invitationId) => {
     if (!activeCircleId || isRevokingId) return;

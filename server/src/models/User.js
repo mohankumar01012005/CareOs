@@ -15,6 +15,10 @@ const mongoose = require("mongoose");
  * Care Circle memberships, roles, and granular permissions are managed in circle membership schemas.
  */
 
+// Accounts made with a phone number have no email. The email index is unique, so they get a made-up one
+// that is never shown or written to.
+const PLACEHOLDER_DOMAIN = "@phone.careos.invalid";
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -38,6 +42,20 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    // Verified by SMS code; the person can log in with it. (`phone` is only contact information.)
+    loginPhone: {
+      type: String,
+    },
+    // Text me (on loginPhone) when a medicine stays unmarked. Off until the person turns it on.
+    smsReminders: {
+      type: Boolean,
+      default: false,
+    },
+    // False = made with a phone number, so nobody knows a password.
+    hasPassword: {
+      type: Boolean,
+      default: true,
+    },
     passwordHash: {
       type: String,
       required: [true, "Password hash is required"],
@@ -57,6 +75,15 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "suspended", "pending", "deleted"],
       default: "active",
     },
+    // Which Terms & Privacy version the person agreed to when signing up, and when. Null for older apps and accounts.
+    termsVersion: {
+      type: String,
+      default: null,
+    },
+    termsAcceptedAt: {
+      type: Date,
+      default: null,
+    },
     lastLoginAt: {
       type: Date,
       default: null,
@@ -67,6 +94,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(doc, ret) {
         ret.id = ret._id;
+        if (ret.email?.endsWith(PLACEHOLDER_DOMAIN)) ret.email = null;
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
@@ -76,5 +104,9 @@ const userSchema = new mongoose.Schema(
     },
   }
 );
+
+userSchema.index({ loginPhone: 1 }, { unique: true, partialFilterExpression: { loginPhone: { $type: "string" } } });
+
+userSchema.statics.placeholderEmail = (id) => `${id}${PLACEHOLDER_DOMAIN}`;
 
 module.exports = mongoose.model("User", userSchema);

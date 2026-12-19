@@ -130,7 +130,7 @@ export function TaskDetailModal({
                   {assigneeName}
                 </span>
                 <span className="text-[11px] text-on-surface-variant truncate">
-                  {task.assignedTo ? task.assignedTo.email : 'Open to all members'}
+                  {task.assignedTo ? task.assignedTo.email || '' : 'Open to all members'}
                 </span>
               </div>
             </div>

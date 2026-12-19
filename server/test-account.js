@@ -63,6 +63,26 @@ async function run() {
   });
 
   try {
+    // ---------------------------------------------------------------- Agreeing to the terms
+    const signUp = (email, extra) => call("POST", "auth/register", { name: "Terms Test", email, password: PASSWORD, ...extra });
+    const termsOf = (email) => User.findOne({ email }).lean();
+    let c = await signUp("agreed@example.com", { termsVersion: "2026-12-18", termsAcceptedAt: "2001-01-01" });
+    let saved = await termsOf("agreed@example.com");
+    check(c.status === 201 && saved.termsVersion === "2026-12-18" && Date.now() - saved.termsAcceptedAt < 60000, "Sign-up saves which terms were agreed to, with the server's time", c);
+    c = await signUp("oldapp@example.com");
+    saved = await termsOf("oldapp@example.com");
+    check(c.status === 201 && saved.termsVersion === null && saved.termsAcceptedAt === null, "Older app without terms version can still sign up", c);
+    for (const bad of ["yes", "", { $ne: null }, true]) {
+      c = await signUp("bad@example.com", { termsVersion: bad });
+      check(c.status === 400 && c.field === "termsVersion" && !(await termsOf("bad@example.com")), `Bad terms version refused: ${JSON.stringify(bad)}`, c);
+    }
+    const host = await register("Terms Host", "host@example.com");
+    const hostCircle = await createCircle(host.token, "Terms Patient");
+    const invited = await call("POST", `care-circles/${hostCircle.id}/invitations`, { email: "invited@example.com", role: "FAMILY_MEMBER" }, host.token);
+    c = await call("POST", `invitations/${invited.data.token}/accept-and-register`, { name: "Invited", password: PASSWORD, termsVersion: "2026-12-18" });
+    saved = await termsOf("invited@example.com");
+    check(c.status === 201 && saved.termsVersion === "2026-12-18" && saved.termsAcceptedAt, "Account from an invite saves the agreement too", c);
+
     // ---------------------------------------------------------------- Edit profile
     const asha = await register("Asha Devi", "asha@example.com");
     let r = await call("PATCH", "auth/me", { name: "  Asha Sharma ", phone: "+919876543210" }, asha.token);

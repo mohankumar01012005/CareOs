@@ -138,3 +138,24 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-outline);
 }
+
+/* Doctor's Brief: print only the summary, over as many pages as it needs. */
+@media print {
+  body:has(.print-area) :not(:has(.print-area), .print-area, .print-area *),
+  .print-area .no-print {
+    display: none !important;
+  }
+  body:has(.print-area),
+  body:has(.print-area) :has(.print-area) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    transform: none !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+}

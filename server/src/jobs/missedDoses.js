@@ -5,9 +5,11 @@ const Medication = require("../models/Medication");
 const Notification = require("../models/Notification");
 const { CIRCLE_STATUS, MEDICATION_STATUS } = require("../constants/roles");
 const { notifyDoseMissed } = require("../utils/notify.util");
+const { remindBySms } = require("../utils/reminderSms.util");
 
 /**
  * Finds medicines that nobody marked as given or skipped, and tells the family once per medicine time.
+ * Still not marked half an hour later: an SMS to the people who turned that on.
  * Runs every 15 minutes (see vercel.json).
  */
 
@@ -15,6 +17,8 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 /** Families often mark a dose a bit late. */
 const LATE_AFTER = 60 * MINUTE;
+/** The app's alert comes first. A text costs money and is only for what it did not solve. */
+const SMS_AFTER = 90 * MINUTE;
 /** Older than this (for example after the server was down) is no longer useful. */
 const TOO_OLD_AFTER = 4 * 60 * MINUTE;
 /** A family that stopped marking doses would otherwise get a false alert at every medicine time. */
@@ -46,7 +50,7 @@ const lateDoses = (medication, now) => {
       if (!(lateBy >= LATE_AFTER && lateBy < TOO_OLD_AFTER)) continue;
       // Added today after this time had already passed.
       if (medication.createdAt && medication.createdAt.getTime() > dueAt) continue;
-      late.push({ medication, date, slot, time });
+      late.push({ medication, date, slot, time, lateBy });
     }
   }
   return late;
@@ -74,7 +78,7 @@ const runMissedDoses = async (now = Date.now()) => {
     .lean();
 
   const late = medications.flatMap((medication) => lateDoses(medication, now));
-  if (!late.length) return { alerts: 0, people: 0 };
+  if (!late.length) return { alerts: 0, people: 0, texts: 0 };
 
   const logs = await DoseLog.find({
     medication: { $in: late.map((d) => d.medication._id) },
@@ -86,25 +90,26 @@ const runMissedDoses = async (now = Date.now()) => {
 
   // One alert for all medicines of the same patient and time.
   const groups = new Map();
-  for (const { medication, date, slot, time } of late) {
+  for (const { medication, date, slot, time, lateBy } of late) {
     if (marked.has(`${medication._id}|${date}|${slot}`)) continue;
     const key = `dose|${medication.careCircle}|${date}|${time}`;
-    const group = groups.get(key) || { key, circleId: medication.careCircle, time, medicines: [] };
+    const group = groups.get(key) || { key, circleId: medication.careCircle, time, lateBy, medicines: [] };
     group.medicines.push(medicineLabel(medication));
     groups.set(key, group);
   }
 
-  const result = { alerts: 0, people: 0 };
+  const result = { alerts: 0, people: 0, texts: 0 };
   const waiting = [...groups.values()];
   while (waiting.length) {
     await Promise.all(
-      waiting.splice(0, FAMILIES_AT_ONCE).map(async ({ circleId, ...group }) => {
+      waiting.splice(0, FAMILIES_AT_ONCE).map(async ({ circleId, lateBy, ...group }) => {
         try {
           const careCircle = await CareCircle.findOne({ _id: circleId, status: CIRCLE_STATUS.ACTIVE }).populate("careRecipient");
           if (!careCircle) return;
           const people = await notifyDoseMissed({ careCircle, ...group });
           if (people) result.alerts += 1;
           result.people += people;
+          if (lateBy >= SMS_AFTER) result.texts += await remindBySms({ careCircle, key: group.key, time: group.time });
         } catch (error) {
           // One family's problem must not stop the others; the next run tries again.
           console.error("Missed dose alert failed:", error.name);

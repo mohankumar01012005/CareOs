@@ -9,8 +9,13 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import { PhoneCodeForm } from '../../components/auth/PhoneCodeForm';
+import { PhoneLogin } from '../../components/auth/PhoneLogin';
+import { authApi } from '../../api/auth.api';
+import { invitedName } from '../../utils/phone';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { OpenInApp } from './components/OpenInApp';
+import { TermsConsent, TERMS_REQUIRED, TERMS_VERSION } from './components/TermsConsent';
 import {
   ROLE_LABELS,
   ROLE_BADGE_VARIANTS,
@@ -25,6 +30,7 @@ export function AcceptInvitationPage() {
   const { refreshCircles, selectCircle } = useCareCircle();
   const toast = useToast();
 
+  const [agreed, setAgreed] = useState(false);
   const [tokenInput, setTokenInput] = useState(urlToken || '');
   const [invitationData, setInvitationData] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -119,6 +125,12 @@ export function AcceptInvitationPage() {
       return;
     }
 
+    if (!agreed) {
+      setErrorCode('');
+      setErrorMessage(TERMS_REQUIRED);
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage('');
     setErrorCode('');
@@ -128,6 +140,7 @@ export function AcceptInvitationPage() {
         name: registerForm.name.trim(),
         phone: registerForm.phone ? registerForm.phone.trim() : undefined,
         password: registerForm.password,
+        termsVersion: TERMS_VERSION,
       });
 
       // Establish authenticated session
@@ -149,12 +162,15 @@ export function AcceptInvitationPage() {
     }
   };
 
-  // Check email mismatch for logged-in user
+  const invitePhone = invitationData?.phone || null;
+  // The invite is only for the invited email or phone number
+  const isPhoneMismatch = isAuthenticated && invitePhone && user?.loginPhone !== invitePhone;
   const isEmailMismatch =
+    !invitePhone &&
     isAuthenticated &&
     user &&
     invitationData &&
-    user.email.toLowerCase() !== invitationData.email.toLowerCase();
+    user.email?.toLowerCase() !== invitationData.email.toLowerCase();
 
   return (
     <Card variant="lowest" padding="lg" className="w-full shadow-lg border border-outline-variant/30">
@@ -265,8 +281,8 @@ export function AcceptInvitationPage() {
 
             <div className="text-xs text-on-surface-variant flex items-center justify-between pt-1 border-t border-outline-variant/20">
               <div className="flex items-center gap-1.5">
-                <Icon name="mail" size={14} className="text-outline" />
-                <span>Sent to: <strong className="text-on-surface">{invitationData.email}</strong></span>
+                <Icon name={invitePhone ? 'call' : 'mail'} size={14} className="text-outline" />
+                <span>Sent to: <strong className="text-on-surface">{invitedName(invitationData)}</strong></span>
               </div>
 
               {invitationData.expiresAt && (
@@ -285,7 +301,7 @@ export function AcceptInvitationPage() {
                 <span>Account Email Mismatch</span>
               </div>
               <p className="leading-relaxed">
-                You are currently signed in as <strong>{user?.email}</strong>. This invitation was strictly sent to <strong>{invitationData.email}</strong>.
+                You are currently signed in as <strong>{user?.email || user?.name}</strong>. This invitation was strictly sent to <strong>{invitationData.email}</strong>.
               </p>
               <div className="pt-1 flex items-center gap-2">
                 <Button
@@ -302,11 +318,27 @@ export function AcceptInvitationPage() {
             </div>
           )}
 
-          {/* Authenticated with matching email -> 1-click Accept */}
-          {isAuthenticated && !isEmailMismatch && (
+          {/* Signed in, but this number is not on the account yet */}
+          {isPhoneMismatch && (
+            <div className="p-4 rounded-xl border border-outline-variant/30 space-y-3">
+              <PhoneCodeForm
+                phone={invitePhone}
+                fixed
+                intro={`You are signed in as ${user?.name}. This invitation is for ${invitedName(invitationData)}. If that is your number, check it with a code by SMS.`}
+                submitLabel="Check the code"
+                onSubmit={async (number, code) => setSession(null, (await authApi.linkPhone(number, code)).user)}
+              />
+              <Button variant="surface" size="sm" onClick={() => logout()}>
+                Not my number: sign out
+              </Button>
+            </div>
+          )}
+
+          {/* Authenticated and invited -> 1-click Accept */}
+          {isAuthenticated && !isEmailMismatch && !isPhoneMismatch && (
             <div className="space-y-3 pt-2">
               <p className="text-xs text-on-surface-variant text-center">
-                Signed in as <strong className="text-on-surface">{user?.email}</strong>
+                Signed in as <strong className="text-on-surface">{user?.email || user?.name}</strong>
               </p>
               <Button
                 variant="primary"
@@ -321,7 +353,8 @@ export function AcceptInvitationPage() {
           )}
 
           {/* Not authenticated -> Onboard & Register */}
-          {!isAuthenticated && (
+          {!isAuthenticated && invitePhone && <PhoneLogin phone={invitePhone} fixed onDone={refreshCircles} />}
+          {!isAuthenticated && !invitePhone && (
             <form onSubmit={handleAcceptAndRegister} className="space-y-4 pt-2">
               <div className="flex items-center justify-between pb-1 border-b border-outline-variant/30">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">
@@ -390,6 +423,14 @@ export function AcceptInvitationPage() {
                   required
                 />
               </div>
+
+              <TermsConsent
+                checked={agreed}
+                onChange={(next) => {
+                  setAgreed(next);
+                  if (next) setErrorMessage('');
+                }}
+              />
 
               <div className="pt-2">
                 <Button

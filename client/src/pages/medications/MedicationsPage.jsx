@@ -17,6 +17,7 @@ import { MedicationFormModal } from './components/MedicationFormModal';
 import { RecordDoseModal } from './components/RecordDoseModal';
 import { RefillStockModal } from './components/RefillStockModal';
 import { AdherenceStatsView } from './components/AdherenceStatsView';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function MedicationsPage() {
   const {
@@ -130,6 +131,11 @@ export function MedicationsPage() {
   useEffect(() => {
     fetchMedications();
   }, [statusFilter, searchQuery, fetchMedications]);
+  useWhenChanged(['medications'], () => {
+    fetchMedications();
+    fetchTodaySchedule();
+    fetchAdherenceStats();
+  });
 
   const recipientName = activeRecipient?.fullName || activeCircle?.name || 'Care Recipient';
 

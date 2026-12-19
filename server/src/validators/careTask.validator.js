@@ -1,4 +1,5 @@
 const { body, param } = require("express-validator");
+const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const {
   ALL_TASK_STATUSES,
   ALL_TASK_PRIORITIES,
@@ -13,6 +14,8 @@ const taskIdParamValidationRules = [
 ];
 
 const createTaskValidationRules = [
+  ...phoneEntryRules(),
+
   body("title")
     .trim()
     .notEmpty()
@@ -133,6 +136,8 @@ const updateTaskValidationRules = [
 ];
 
 const updateTaskStatusValidationRules = [
+  ...phoneEntryRules("completedAt"),
+
   body("status")
     .trim()
     .notEmpty()

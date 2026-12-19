@@ -206,6 +206,8 @@ const medicationSchema = new mongoose.Schema(
       required: [true, "Creator user ID is required"],
       index: true,
     },
+    // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
+    editVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

@@ -1,10 +1,12 @@
 const Medication = require("../models/Medication");
 const DoseLog = require("../models/DoseLog");
+const { timeFromPhone } = require("../utils/phoneEntry.util");
 const {
   MEDICATION_STATUS,
   DOSE_STATUS,
   TIME_SLOTS,
 } = require("../constants/roles");
+const { claimEdit } = require("../utils/changes.util");
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -221,6 +223,7 @@ const updateMedication = async (req, res, next) => {
       }
     });
 
+    await claimEdit(medication, req.body.editVersion);
     await medication.save();
 
     res.json({
@@ -285,6 +288,7 @@ const recordDose = async (req, res, next) => {
       quantityTaken,
       notes,
       skipReason,
+      id,
     } = req.body;
 
     const medication = await Medication.findOne({
@@ -304,6 +308,22 @@ const recordDose = async (req, res, next) => {
 
     const findExistingLog = () =>
       DoseLog.findOne({ medication: medicationId, scheduledDate: targetDate, slot });
+    // The same phone sending its own entry again (the first reply was lost): nothing more to save.
+    const findSentBefore = () =>
+      id
+        ? DoseLog.findOne({ _id: id, careCircle: circleId, administeredBy: req.userId })
+            .populate("administeredBy", "name email")
+            .populate("medication", "name dosage form")
+        : null;
+    const replySentBefore = (doseLog) =>
+      res.json({
+        success: true,
+        message: "This dose was already saved.",
+        data: { doseLog, stockRemaining: medication.stock ? medication.stock.currentQuantity : null },
+      });
+    const sentBefore = await findSentBefore();
+    if (sentBefore) return replySentBefore(sentBefore);
+
     const replyAlreadyLogged = (existingLog) =>
       res.status(409).json({
         success: false,
@@ -339,6 +359,7 @@ const recordDose = async (req, res, next) => {
     }
 
     const doseLog = new DoseLog({
+      ...(id && { _id: id }),
       careCircle: circleId,
       careRecipient: careRecipientId,
       medication: medicationId,
@@ -347,7 +368,7 @@ const recordDose = async (req, res, next) => {
       scheduledTime: finalScheduledTime || null,
       status,
       administeredBy: req.userId,
-      administeredAt: administeredAt || new Date(),
+      administeredAt: timeFromPhone(administeredAt),
       quantityTaken: qty,
       notes: notes || null,
       skipReason: skipReason || null,
@@ -358,8 +379,9 @@ const recordDose = async (req, res, next) => {
       await doseLog.save();
     } catch (error) {
       // Someone else recorded this dose at the same moment; the unique index let only one through.
-      if (error.code === 11000) return replyAlreadyLogged(await findExistingLog());
-      throw error;
+      if (error.code !== 11000) throw error;
+      const mine = await findSentBefore();
+      return mine ? replySentBefore(mine) : replyAlreadyLogged(await findExistingLog());
     }
 
     // Only after the dose is saved, so a rejected duplicate never reduces stock.
@@ -682,7 +704,7 @@ const getCircleDoses = async (req, res, next) => {
 const updateDoseLog = async (req, res, next) => {
   try {
     const { circleId, doseLogId } = req.params;
-    const { notes, skipReason, status } = req.body;
+    const { notes, skipReason, status, administeredAt } = req.body;
 
     const doseLog = await DoseLog.findOne({
       _id: doseLogId,
@@ -725,7 +747,7 @@ const updateDoseLog = async (req, res, next) => {
 
       doseLog.status = status;
       doseLog.administeredBy = req.userId;
-      doseLog.administeredAt = new Date();
+      doseLog.administeredAt = timeFromPhone(administeredAt);
     }
 
     await doseLog.save();

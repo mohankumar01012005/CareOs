@@ -29,12 +29,23 @@ const careCircleInvitationSchema = new mongoose.Schema(
       required: [true, "Inviter user ID is required"],
       index: true,
     },
+    // One of the two: who may use the invite. Email is "" (not null) for phone invites, for older apps.
     email: {
       type: String,
-      required: [true, "Invitee email address is required"],
+      required: [
+        function () {
+          return !this.phone;
+        },
+        "Invitee email address or phone number is required",
+      ],
+      default: "",
       lowercase: true,
       trim: true,
       index: true,
+    },
+    phone: {
+      type: String,
+      default: null,
     },
     role: {
       type: String,

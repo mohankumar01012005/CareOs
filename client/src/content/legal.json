@@ -1,0 +1,193 @@
+{
+  "version": "2026-12-18",
+  "en": {
+    "title": "Terms & Privacy",
+    "tabTerms": "Terms",
+    "tabPrivacy": "Privacy",
+    "updated": "Last updated: {{date}}",
+    "read": "Read the Terms & Privacy Policy",
+    "contact": "Questions? Write to us",
+    "contactFailed": "Could not open the email app. Write to {{email}}.",
+    "terms": {
+      "intro": "Simple rules for using CareOS. They are the same for everyone: family, helpers, doctors and patients.",
+      "use": {
+        "title": "What CareOS is for",
+        "text": "CareOS helps a family and their helpers look after a patient together: medicines, work, notes, health readings and papers."
+      },
+      "notDoctor": {
+        "title": "CareOS is not a doctor",
+        "text": "The app does not give medical advice. \"Normal\" and \"High\" labels are only a guide. Always ask a doctor before you start, stop or change a medicine."
+      },
+      "emergency": {
+        "title": "In an emergency, call 112",
+        "text": "The SOS button tells only your family. CareOS does not call an ambulance or the police. If someone is in danger, call 112 or go to the nearest hospital."
+      },
+      "reminders": {
+        "title": "Do not depend only on reminders",
+        "text": "Reminders and alerts can be late or may not come if the phone is off, has no internet or blocks notifications. Please also check medicines yourself."
+      },
+      "account": {
+        "title": "Your account",
+        "text": "You must be 18 or older to create an account. Give your real name, and your own email or phone number. Keep your password secret and do not share your account."
+      },
+      "family": {
+        "title": "Adding a patient and family",
+        "text": "Add a patient only if they agree, or if you are responsible for their care. Invite only people you trust, because they can see the patient's health information."
+      },
+      "duties": {
+        "title": "Use it honestly",
+        "text": "Mark a medicine or a task as done only when it is really done. Write true notes and readings. Other people make care decisions from them."
+      },
+      "private": {
+        "title": "Respect the patient's privacy",
+        "text": "Helpers, doctors and family must use the patient's information only for their care. Do not show it or send it to other people without permission."
+      },
+      "misuse": {
+        "title": "What is not allowed",
+        "text": "Do not use CareOS to harm or trouble anyone, to open information that is not yours, or to upload false or illegal files. We may close accounts that do this."
+      },
+      "changes": {
+        "title": "Changes and closing your account",
+        "text": "We may improve the app and update these terms. The date at the top shows the latest version. You can stop any time: My profile → Delete my account."
+      }
+    },
+    "privacy": {
+      "intro": "What we save, who can see it, and what you can do about it.",
+      "collect": {
+        "title": "What we save",
+        "text": "Your name, email and phone number (if you give it). The patient's details, medicines, tasks, notes, health readings, symptoms and the papers you upload. If you press SOS, also where your phone is at that moment; it is deleted after 30 days."
+      },
+      "why": {
+        "title": "Why we save it",
+        "text": "To show it to the patient's care group, to send reminders, alerts and emails, and to keep accounts safe. We do not sell your information or show ads."
+      },
+      "see": {
+        "title": "Who can see it",
+        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it."
+      },
+      "companies": {
+        "title": "Companies that help us run the app",
+        "text": "We use other companies to run the server, store data and files, and send emails, text messages and notifications. They include Vercel, MongoDB, Amazon, Google, Expo and MSG91. Some of them may handle data outside India."
+      },
+      "safe": {
+        "title": "How we keep it safe",
+        "text": "Information is sent over a secure connection. Passwords are never saved as plain text. Papers are kept in private storage. No system is 100% safe, so lock your phone and keep your password secret."
+      },
+      "phone": {
+        "title": "What stays on your phone",
+        "text": "The app keeps a copy of recent information so it works without internet. It is cleared when you log out. Log out if you share or sell this phone."
+      },
+      "permissions": {
+        "title": "Camera, files and notifications",
+        "text": "The app uses the camera and files only when you add a paper. Notifications are used for medicine reminders and family alerts. You can turn them off."
+      },
+      "keep": {
+        "title": "How long we keep it",
+        "text": "Care records stay as long as the care group uses CareOS. Alerts in the bell list are deleted after 30 days."
+      },
+      "delete": {
+        "title": "Deleting your account",
+        "text": "Your name, email and phone are removed. If you were alone in a care group, its patient and all records are deleted. In a shared group, what you added stays for the family and shows \"Deleted user\". Delete your own papers first if you do not want them kept."
+      },
+      "rights": {
+        "title": "Your rights",
+        "text": "You can see and correct your details in My profile. Caretakers can correct the patient's details. You can leave CareOS and take back your permission any time by deleting your account."
+      }
+    }
+  },
+  "hi": {
+    "title": "नियम और गोपनीयता",
+    "tabTerms": "नियम",
+    "tabPrivacy": "गोपनीयता",
+    "updated": "आख़िरी बदलाव: {{date}}",
+    "read": "नियम और गोपनीयता नीति पढ़ें",
+    "contact": "कोई सवाल? हमें लिखें",
+    "contactFailed": "ईमेल ऐप नहीं खुला। {{email}} पर लिखें।",
+    "terms": {
+      "intro": "CareOS इस्तेमाल करने के आसान नियम। ये सबके लिए एक जैसे हैं: परिवार, सहायक, डॉक्टर और मरीज़।",
+      "use": {
+        "title": "CareOS किस लिए है",
+        "text": "CareOS से परिवार और सहायक मिलकर मरीज़ की देखभाल करते हैं: दवाइयाँ, काम, नोट्स, सेहत की रीडिंग और कागज़ात।"
+      },
+      "notDoctor": {
+        "title": "CareOS डॉक्टर नहीं है",
+        "text": "यह ऐप इलाज की सलाह नहीं देता। \"सामान्य\" और \"ज़्यादा\" सिर्फ़ अंदाज़े के लिए हैं। कोई दवा शुरू, बंद या बदलने से पहले हमेशा डॉक्टर से पूछें।"
+      },
+      "emergency": {
+        "title": "आपातकाल में 112 पर कॉल करें",
+        "text": "SOS बटन सिर्फ़ आपके परिवार को बताता है। CareOS एम्बुलेंस या पुलिस को नहीं बुलाता। किसी की जान को ख़तरा हो तो 112 पर कॉल करें या पास के अस्पताल जाएँ।"
+      },
+      "reminders": {
+        "title": "सिर्फ़ रिमाइंडर के भरोसे न रहें",
+        "text": "फ़ोन बंद हो, इंटरनेट न हो या सूचनाएँ बंद हों तो रिमाइंडर और अलर्ट देर से आ सकते हैं या नहीं भी आ सकते। दवाइयाँ ख़ुद भी जाँचें।"
+      },
+      "account": {
+        "title": "आपका अकाउंट",
+        "text": "अकाउंट बनाने के लिए उम्र 18 साल या ज़्यादा होनी चाहिए। अपना सही नाम, और अपना ही ईमेल या फ़ोन नंबर दें। पासवर्ड किसी को न बताएँ और अपना अकाउंट किसी को न दें।"
+      },
+      "family": {
+        "title": "मरीज़ और परिवार को जोड़ना",
+        "text": "मरीज़ को तभी जोड़ें जब वे राज़ी हों, या उनकी देखभाल की ज़िम्मेदारी आपकी हो। सिर्फ़ भरोसे के लोगों को बुलाएँ, क्योंकि वे मरीज़ की सेहत की जानकारी देख सकते हैं।"
+      },
+      "duties": {
+        "title": "सही जानकारी डालें",
+        "text": "दवा या काम को तभी पूरा दिखाएँ जब वह सच में हो गया हो। नोट्स और रीडिंग सही लिखें। बाकी लोग इन्हीं को देखकर देखभाल के फ़ैसले लेते हैं।"
+      },
+      "private": {
+        "title": "मरीज़ की निजी जानकारी का ध्यान रखें",
+        "text": "सहायक, डॉक्टर और परिवार मरीज़ की जानकारी सिर्फ़ उनकी देखभाल के लिए इस्तेमाल करें। बिना इजाज़त किसी और को न दिखाएँ और न भेजें।"
+      },
+      "misuse": {
+        "title": "क्या करना मना है",
+        "text": "CareOS से किसी को नुकसान या परेशानी न पहुँचाएँ, दूसरों की जानकारी न खोलें, और झूठी या ग़ैरक़ानूनी फ़ाइलें न डालें। ऐसा करने पर हम अकाउंट बंद कर सकते हैं।"
+      },
+      "changes": {
+        "title": "बदलाव और अकाउंट बंद करना",
+        "text": "हम ऐप को बेहतर बना सकते हैं और ये नियम बदल सकते हैं। ऊपर की तारीख़ से नया बदलाव पता चलता है। आप कभी भी छोड़ सकते हैं: मेरी प्रोफ़ाइल → मेरा अकाउंट हटाएँ।"
+      }
+    },
+    "privacy": {
+      "intro": "हम क्या सेव करते हैं, उसे कौन देख सकता है, और आप क्या कर सकते हैं।",
+      "collect": {
+        "title": "हम क्या सेव करते हैं",
+        "text": "आपका नाम, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें और आपके डाले हुए कागज़ात। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है।"
+      },
+      "why": {
+        "title": "हम इसे क्यों सेव करते हैं",
+        "text": "मरीज़ के देखभाल समूह को दिखाने, रिमाइंडर, अलर्ट और ईमेल भेजने, और अकाउंट सुरक्षित रखने के लिए। हम आपकी जानकारी नहीं बेचते और विज्ञापन नहीं दिखाते।"
+      },
+      "see": {
+        "title": "इसे कौन देख सकता है",
+        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे।"
+      },
+      "companies": {
+        "title": "ऐप चलाने में मदद करने वाली कंपनियाँ",
+        "text": "सर्वर चलाने, जानकारी और फ़ाइलें रखने, और ईमेल, SMS व सूचनाएँ भेजने के लिए हम दूसरी कंपनियों की मदद लेते हैं। इनमें Vercel, MongoDB, Amazon, Google, Expo और MSG91 हैं। कुछ कंपनियाँ जानकारी को भारत के बाहर भी रख सकती हैं।"
+      },
+      "safe": {
+        "title": "हम इसे कैसे सुरक्षित रखते हैं",
+        "text": "जानकारी सुरक्षित कनेक्शन से भेजी जाती है। पासवर्ड कभी सीधे अक्षरों में सेव नहीं होता। कागज़ात निजी स्टोरेज में रहते हैं। कोई भी सिस्टम 100% सुरक्षित नहीं होता, इसलिए फ़ोन पर लॉक लगाएँ और पासवर्ड किसी को न बताएँ।"
+      },
+      "phone": {
+        "title": "आपके फ़ोन में क्या रहता है",
+        "text": "ऐप हाल की जानकारी की एक कॉपी फ़ोन में रखता है ताकि बिना इंटरनेट भी चले। लॉग आउट करने पर यह हट जाती है। फ़ोन किसी को देने या बेचने से पहले लॉग आउट करें।"
+      },
+      "permissions": {
+        "title": "कैमरा, फ़ाइलें और सूचनाएँ",
+        "text": "ऐप कैमरा और फ़ाइलें तभी इस्तेमाल करता है जब आप कागज़ जोड़ते हैं। सूचनाएँ दवा के रिमाइंडर और परिवार के अलर्ट के लिए हैं। आप इन्हें बंद कर सकते हैं।"
+      },
+      "keep": {
+        "title": "हम इसे कब तक रखते हैं",
+        "text": "देखभाल की जानकारी तब तक रहती है जब तक समूह CareOS इस्तेमाल करता है। घंटी वाली सूची के अलर्ट 30 दिन बाद हट जाते हैं।"
+      },
+      "delete": {
+        "title": "अपना अकाउंट हटाना",
+        "text": "आपका नाम, ईमेल और फ़ोन नंबर हटा दिया जाता है। अगर समूह में आप अकेले थे, तो मरीज़ और सारी जानकारी हट जाती है। साझा समूह में आपकी डाली जानकारी परिवार के लिए रहती है और उस पर \"हटाया गया यूज़र\" दिखता है। अपने कागज़ात नहीं रखवाने हों तो पहले उन्हें हटा दें।"
+      },
+      "rights": {
+        "title": "आपके अधिकार",
+        "text": "आप अपनी जानकारी मेरी प्रोफ़ाइल में देख और ठीक कर सकते हैं। देखभाल करने वाले मरीज़ की जानकारी ठीक कर सकते हैं। अकाउंट हटाकर आप कभी भी CareOS छोड़ सकते हैं और अपनी सहमति वापस ले सकते हैं।"
+      }
+    }
+  }
+}

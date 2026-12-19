@@ -1,8 +1,13 @@
 const { body, param } = require("express-validator");
 const { INVITATION_ROLES, CAREOS_ROLES } = require("../constants/roles");
+const { termsVersionRule, indianMobileRule } = require("./auth.validator");
 
 const createInvitationValidationRules = [
+  // For somebody who logs in with a phone number; otherwise an email is needed.
+  indianMobileRule(body("phone").if(body("phone").exists({ values: "falsy" }))),
+
   body("email")
+    .if(body("phone").not().exists({ values: "falsy" }))
     .trim()
     .notEmpty()
     .withMessage("Invitee email is required")
@@ -42,6 +47,8 @@ const tokenParamValidationRules = [
 ];
 
 const acceptAndRegisterValidationRules = [
+  termsVersionRule(),
+
   body("name")
     .trim()
     .notEmpty()

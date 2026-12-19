@@ -24,6 +24,7 @@ import { NoteFormModal } from './components/NoteFormModal';
 import { NoteDetailModal } from './components/NoteDetailModal';
 import { ShiftHandoverCard } from './components/ShiftHandoverCard';
 import { DailySummaryCard } from './components/DailySummaryCard';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function CareNotesPage() {
   const { user } = useAuth();
@@ -73,9 +74,9 @@ export function CareNotesPage() {
   /**
    * 1. Fetch Care Notes for Active Circle with filters
    */
-  const fetchNotes = useCallback(async () => {
+  const fetchNotes = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingNotes(true);
+    if (quiet !== true) setIsLoadingNotes(true);
     setError(null);
     try {
       const params = {};
@@ -99,9 +100,9 @@ export function CareNotesPage() {
   /**
    * 2. Fetch Latest Handover Note
    */
-  const fetchLatestHandover = useCallback(async () => {
+  const fetchLatestHandover = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingHandover(true);
+    if (quiet !== true) setIsLoadingHandover(true);
     try {
       const data = await careNotesApi.getLatestHandover(activeCircleId);
       setLatestHandover(data.note || null);
@@ -115,9 +116,9 @@ export function CareNotesPage() {
   /**
    * 3. Fetch Daily Notes Summary
    */
-  const fetchDailySummary = useCallback(async () => {
+  const fetchDailySummary = useCallback(async (quiet) => {
     if (!activeCircleId) return;
-    setIsLoadingSummary(true);
+    if (quiet !== true) setIsLoadingSummary(true);
     try {
       const data = await careNotesApi.getDailyNotesSummary(activeCircleId, selectedDate);
       setDailySummary(data);
@@ -134,6 +135,11 @@ export function CareNotesPage() {
     fetchLatestHandover();
     fetchDailySummary();
   }, [fetchNotes, fetchLatestHandover, fetchDailySummary]);
+  useWhenChanged(['notes'], () => {
+    fetchNotes(true);
+    fetchLatestHandover(true);
+    fetchDailySummary(true);
+  });
 
   /**
    * Handle Create / Update Note Submit
@@ -144,7 +150,7 @@ export function CareNotesPage() {
     try {
       if (editingNote) {
         const noteId = editingNote._id || editingNote.id;
-        const res = await careNotesApi.updateNote(activeCircleId, noteId, payload);
+        const res = await careNotesApi.updateNote(activeCircleId, noteId, { ...payload, editVersion: editingNote.editVersion });
         toast.success('Care note updated successfully.');
         if (selectedNote && (selectedNote._id === noteId || selectedNote.id === noteId)) {
           setSelectedNote(res.note);
@@ -164,6 +170,10 @@ export function CareNotesPage() {
     } catch (err) {
       console.error('Failed to save care note:', err);
       toast.error(err.message || 'Failed to save care note.');
+      if (err.code === 'EDIT_CONFLICT') {
+        setIsDetailOpen(false); // shows the old version
+        fetchNotes(true);
+      }
     } finally {
       setIsSaving(false);
     }

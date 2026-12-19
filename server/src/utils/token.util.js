@@ -77,7 +77,24 @@ const hashResetCode = (userId, code) =>
     .update(`password-reset:${userId}:${code}`)
     .digest("hex");
 
+/** The same for a login code sent to a phone. */
+const hashPhoneCode = (phone, code) =>
+  crypto.createHmac("sha256", JWT_REFRESH_SECRET).update(`phone-login:${phone}:${code}`).digest("hex");
+
+/** Proof that a new person owns this number, while they type their name. */
+const generatePhoneSignupToken = (phone) =>
+  jwt.sign({ phone, type: "phone-signup" }, JWT_ACCESS_SECRET, { expiresIn: "30m" });
+
+const verifyPhoneSignupToken = (token) => {
+  const decoded = jwt.verify(token, JWT_ACCESS_SECRET);
+  if (decoded.type !== "phone-signup") throw new Error("Wrong token type");
+  return decoded.phone;
+};
+
 module.exports = {
+  hashPhoneCode,
+  generatePhoneSignupToken,
+  verifyPhoneSignupToken,
   hashResetCode,
   generateAccessToken,
   generateRefreshToken,

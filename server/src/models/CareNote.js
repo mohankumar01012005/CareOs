@@ -158,6 +158,16 @@ const careNoteSchema = new mongoose.Schema(
         },
       },
     ],
+    /** Last change to what the note says (not pin or "seen"). */
+    editedAt: {
+      type: Date,
+      default: null,
+    },
+    editedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     isPinned: {
       type: Boolean,
       default: false,
@@ -168,6 +178,8 @@ const careNoteSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
+    editVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

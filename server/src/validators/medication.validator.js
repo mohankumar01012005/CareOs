@@ -1,4 +1,5 @@
 const { body, param, query } = require("express-validator");
+const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const {
   MEDICATION_FORMS,
   MEDICATION_FREQUENCIES,
@@ -209,6 +210,8 @@ const updateMedicationValidationRules = [
 ];
 
 const recordDoseValidationRules = [
+  ...phoneEntryRules(),
+
   body("slot")
     .trim()
     .notEmpty()
@@ -280,6 +283,8 @@ const refillStockValidationRules = [
 ];
 
 const updateDoseLogValidationRules = [
+  ...phoneEntryRules("administeredAt"),
+
   body("notes")
     .optional({ nullable: true })
     .isString()

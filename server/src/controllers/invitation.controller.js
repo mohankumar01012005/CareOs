@@ -5,10 +5,12 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const CareCircle = require("../models/CareCircle");
 const { notifyCaretakers } = require("../utils/notify.util");
+const { bumpChange } = require("../utils/changes.util");
 const CareCircleMember = require("../models/CareCircleMember");
 const CareCircleInvitation = require("../models/CareCircleInvitation");
 const RefreshToken = require("../models/RefreshToken");
 const { isEmailConfigured, sendInvitationEmail } = require("../utils/email.util");
+const { isSmsConfigured, smsError } = require("../utils/sms.util");
 
 const {
   CIRCLE_STATUS,
@@ -55,7 +57,7 @@ const inviteLinkBase = () => {
  */
 const emailInvitation = async ({ invitation, rawToken, careCircle, inviter }) => {
   const base = inviteLinkBase();
-  if (!base || !isEmailConfigured()) return "NOT_CONFIGURED";
+  if (!invitation.email || !base || !isEmailConfigured()) return "NOT_CONFIGURED";
 
   const sentToday = await CareCircleInvitation.countDocuments({
     careCircle: careCircle._id,
@@ -95,13 +97,16 @@ const emailInvitation = async ({ invitation, rawToken, careCircle, inviter }) =>
  */
 const createInvitation = async (req, res, next) => {
   try {
-    const { email, role } = req.body;
-    const normalizedEmail = email.trim().toLowerCase();
+    const { role } = req.body;
+    const phone = req.body.phone || null;
+    if (phone && !isSmsConfigured()) throw smsError("SMS_NOT_CONFIGURED", "Phone login is not set up on this server.");
+    const normalizedEmail = phone ? "" : req.body.email.trim().toLowerCase();
+    const invited = phone ? { phone } : { email: normalizedEmail };
     const circleId = req.careCircle._id;
     const inviterId = req.userId;
 
-    // Check if a user with this email is already an active member of this circle
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    // Check if this person is already an active member of this circle
+    const existingUser = await User.findOne(phone ? { loginPhone: phone } : invited);
     if (existingUser) {
       const existingMembership = await CareCircleMember.findOne({
         careCircle: circleId,
@@ -118,11 +123,11 @@ const createInvitation = async (req, res, next) => {
       }
     }
 
-    // Revoke any prior pending invitations for this email and circle
+    // Revoke any prior pending invitations for this person and circle
     await CareCircleInvitation.updateMany(
       {
         careCircle: circleId,
-        email: normalizedEmail,
+        ...invited,
         status: INVITATION_STATUS.PENDING,
       },
       {
@@ -138,7 +143,7 @@ const createInvitation = async (req, res, next) => {
     const invitation = await CareCircleInvitation.create({
       careCircle: circleId,
       invitedBy: inviterId,
-      email: normalizedEmail,
+      ...invited,
       role,
       tokenHash,
       expiresAt,
@@ -307,6 +312,7 @@ const verifyInvitation = async (req, res, next) => {
         valid: true,
         circleName: invitation.careCircle.name,
         email: invitation.email,
+        phone: invitation.phone,
         role: invitation.role,
         inviterName: invitation.invitedBy?.name || "Care Circle Admin",
         expiresAt: invitation.expiresAt,
@@ -319,6 +325,7 @@ const verifyInvitation = async (req, res, next) => {
 
 /** Tell the caretakers that an invited person joined. Runs after the transaction is saved. */
 const notifyJoined = async ({ careCircleId, role }, user) => {
+  await bumpChange(careCircleId, "circle");
   const careCircle = await CareCircle.findById(careCircleId).populate("careRecipient").catch(() => null);
   if (careCircle) await notifyCaretakers({ careCircle, actor: user, type: "MEMBER_JOINED", data: { role } });
 };
@@ -383,8 +390,14 @@ const acceptInvitation = async (req, res, next) => {
         throw err;
       }
 
-      // Email matching check: Authenticated user email must match invited email
-      if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+      // The invite is only for the invited phone number or email
+      if (invitation.phone && user.loginPhone !== invitation.phone) {
+        const err = new Error("Log in with the phone number this invitation was sent to.");
+        err.statusCode = 403;
+        err.code = "INVITATION_PHONE_MISMATCH";
+        throw err;
+      }
+      if (!invitation.phone && user.email.toLowerCase() !== invitation.email.toLowerCase()) {
         const err = new Error("You can only accept invitations sent to your registered email address.");
         err.statusCode = 403;
         err.code = "INVITATION_EMAIL_MISMATCH";
@@ -476,7 +489,7 @@ const acceptAndRegister = async (req, res, next) => {
   try {
     await session.withTransaction(async () => {
       const { token } = req.params;
-      const { name, password, phone, profilePhoto } = req.body;
+      const { name, password, phone, profilePhoto, termsVersion } = req.body;
       const tokenHash = hashToken(token);
 
       const invitation = await CareCircleInvitation.findOne({ tokenHash }).session(session);
@@ -520,6 +533,13 @@ const acceptAndRegister = async (req, res, next) => {
         throw err;
       }
 
+      if (invitation.phone) {
+        const err = new Error("Log in with the invited phone number to join.");
+        err.statusCode = 400;
+        err.code = "PHONE_LOGIN_REQUIRED";
+        throw err;
+      }
+
       // Check if an account with this invited email already exists
       const existingUser = await User.findOne({ email: invitation.email }).session(session);
       if (existingUser) {
@@ -545,6 +565,8 @@ const acceptAndRegister = async (req, res, next) => {
             passwordHash,
             profilePhoto: profilePhoto || null,
             accountStatus: "active",
+            termsVersion: termsVersion || null,
+            termsAcceptedAt: termsVersion ? new Date() : null,
             lastLoginAt: new Date(),
           },
         ],

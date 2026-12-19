@@ -5,6 +5,8 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { Badge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
+import { usePhoneLoginAvailable } from '../../../hooks/usePhoneLoginAvailable';
+import { indianMobile, invitedName } from '../../../utils/phone';
 import { invitationsApi } from '../../../api/invitations.api';
 import {
   INVITATION_ROLES,
@@ -20,6 +22,9 @@ export function InviteMemberModal({
   circleId,
   onSuccess,
 }) {
+  const phoneLogin = usePhoneLoginAvailable();
+  const [byPhone, setByPhone] = useState(false);
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(INVITATION_ROLES[1] || 'FAMILY_MEMBER'); // Default to FAMILY_MEMBER
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,6 +36,8 @@ export function InviteMemberModal({
 
   const resetForm = () => {
     setEmail('');
+    setPhone('');
+    setByPhone(false);
     setRole('FAMILY_MEMBER');
     setError('');
     setCreatedInvite(null);
@@ -44,14 +51,18 @@ export function InviteMemberModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim() || !circleId || isSubmitting) return;
+    if (!(byPhone ? phone : email).trim() || !circleId || isSubmitting) return;
+    if (byPhone && !indianMobile(phone)) {
+      setError('Please type a correct 10-digit mobile number.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError('');
 
     try {
       const result = await invitationsApi.createInvitation(circleId, {
-        email: email.trim().toLowerCase(),
+        ...(byPhone ? { phone: indianMobile(phone) } : { email: email.trim().toLowerCase() }),
         role,
       });
 
@@ -61,7 +72,7 @@ export function InviteMemberModal({
       }
     } catch (err) {
       if (err.code === 'MEMBERSHIP_ALREADY_EXISTS') {
-        setError('A user with this email address is already an active member of this Care Circle.');
+        setError('This person is already an active member of this Care Circle.');
       } else {
         setError(err.message || 'Failed to create invitation.');
       }
@@ -117,7 +128,7 @@ export function InviteMemberModal({
             </div>
 
             <p className="text-xs text-on-surface leading-relaxed">
-              An invitation for <strong>{createdInvite.invitation?.email}</strong> has been generated with role <strong>{ROLE_LABELS[createdInvite.invitation?.role]}</strong>.
+              An invitation for <strong>{invitedName(createdInvite.invitation)}</strong> has been generated with role <strong>{ROLE_LABELS[createdInvite.invitation?.role]}</strong>.
             </p>
             {createdInvite.emailSent && (
               <p className="flex items-center gap-1.5 text-xs font-bold text-success">
@@ -183,15 +194,41 @@ export function InviteMemberModal({
             </div>
           )}
 
-          <Input
-            label="Invitee Email Address"
-            type="email"
-            placeholder="e.g. family.member@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            icon="mail"
-            required
-          />
+          {phoneLogin && (
+            <div className="flex gap-2" role="group" aria-label="Invite by">
+              <Button type="button" variant={byPhone ? 'surface' : 'primary'} icon="mail" aria-pressed={!byPhone} onClick={() => setByPhone(false)}>
+                Email
+              </Button>
+              <Button type="button" variant={byPhone ? 'primary' : 'surface'} icon="call" aria-pressed={byPhone} onClick={() => setByPhone(true)}>
+                Phone number
+              </Button>
+            </div>
+          )}
+          {byPhone ? (
+            <Input
+              key="phone"
+              id="invite-phone"
+              label="Their mobile number"
+              type="tel"
+              placeholder="10-digit number"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              icon="call"
+              helperText="Send them the link on WhatsApp. They join with a code by SMS, no password."
+              required
+            />
+          ) : (
+            <Input
+              key="email"
+              label="Invitee Email Address"
+              type="email"
+              placeholder="e.g. family.member@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              icon="mail"
+              required
+            />
+          )}
 
           <div>
             <Select

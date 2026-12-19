@@ -200,6 +200,8 @@ const careDocumentSchema = new mongoose.Schema(
         },
       },
     ],
+    // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
+    editVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

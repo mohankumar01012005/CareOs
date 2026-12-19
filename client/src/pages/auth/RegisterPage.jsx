@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
+import { TermsConsent, TERMS_REQUIRED, TERMS_VERSION } from './components/TermsConsent';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export function RegisterPage() {
     confirmPassword: '',
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -68,6 +70,11 @@ export function RegisterPage() {
       return;
     }
 
+    if (!agreed) {
+      setErrorMessage(TERMS_REQUIRED);
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage('');
 
@@ -77,6 +84,7 @@ export function RegisterPage() {
         email: cleanEmail,
         password: formData.password,
         phone: cleanPhone || undefined,
+        termsVersion: TERMS_VERSION,
       });
 
       toast.success('Account created successfully! Let’s set up your Care Circle.');
@@ -173,6 +181,14 @@ export function RegisterPage() {
           icon="lock_clock"
           required
           autoComplete="new-password"
+        />
+
+        <TermsConsent
+          checked={agreed}
+          onChange={(next) => {
+            setAgreed(next);
+            if (next) setErrorMessage('');
+          }}
         />
 
         <div className="pt-2">

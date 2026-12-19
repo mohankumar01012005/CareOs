@@ -24,6 +24,11 @@ export const careCircleApi = {
     return response.data;
   },
 
+  /** How many times each section changed: { tasks: 4, notes: 2, ... } */
+  async getChanges(circleId) {
+    return (await apiClient(`/api/care-circles/${circleId}/changes`, { method: 'GET' })).data.changes;
+  },
+
   /**
    * Create a new Care Circle and Care Recipient (Creator becomes MAIN_CARETAKER)
    */

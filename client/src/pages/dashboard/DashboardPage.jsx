@@ -12,6 +12,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
 import { ROLE_LABELS, ROLE_BADGE_VARIANTS } from '../../constants/roles';
+import { useWhenChanged } from '../../hooks/useLiveUpdates';
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -28,6 +29,9 @@ export function DashboardPage() {
   const [notesSummary, setNotesSummary] = useState(null);
   const [latestHandover, setLatestHandover] = useState(null);
   const [docSummary, setDocSummary] = useState({ total: 0, emergency: 0, expiring: 0 });
+
+  const [round, setRound] = useState(0);
+  useWhenChanged(['tasks', 'medications', 'notes', 'documents'], () => setRound((n) => n + 1));
 
   useEffect(() => {
     let isMounted = true;
@@ -75,7 +79,7 @@ export function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeCircleId]);
+  }, [activeCircleId, round]);
 
 
 

@@ -7,10 +7,10 @@ export const invitationsApi = {
   /**
    * Create a new invitation for a Care Circle (Main Caretaker only)
    */
-  async createInvitation(circleId, { email, role }) {
+  async createInvitation(circleId, { email, phone, role }) {
     const response = await apiClient(`/api/care-circles/${circleId}/invitations`, {
       method: 'POST',
-      body: JSON.stringify({ email, role }),
+      body: JSON.stringify({ email, phone, role }),
     });
     return response.data; // { invitation: {...}, token: string, expiresAt: string }
   },
@@ -58,10 +58,10 @@ export const invitationsApi = {
   /**
    * Accept an invitation and register a new user in one atomic step (Public)
    */
-  async acceptAndRegister(token, { name, password, phone, profilePhoto }) {
+  async acceptAndRegister(token, { name, password, phone, profilePhoto, termsVersion }) {
     const response = await apiClient(`/api/invitations/${token}/accept-and-register`, {
       method: 'POST',
-      body: JSON.stringify({ name, password, phone, profilePhoto }),
+      body: JSON.stringify({ name, password, phone, profilePhoto, termsVersion }),
     });
     return response.data; // { user: {...}, membership: {...}, role, careCircleId, tokens: {...} }
   },

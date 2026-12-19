@@ -332,15 +332,30 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 ### 4.2 Authentication & User Profile (`/api/auth`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/api/auth/register` | Public | None | Body: `{ name, email, password, phone?, profilePhoto? }` | 201 Created: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 409 (`USER_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/auth/register` | Public | None | Body: `{ name, email, password, phone?, profilePhoto?, termsVersion? }` (`termsVersion` = date of the Terms & Privacy text agreed to, e.g. `2026-12-18`; saved with the time) | 201 Created: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 409 (`USER_ALREADY_EXISTS`) | Ready |
 | `POST` | `/api/auth/login` | Public | None | Body: `{ email, password }` | 200 OK: `{ success: true, data: { user, tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (validation), 401 (`INVALID_CREDENTIALS`), 403 (`ACCOUNT_INACTIVE`) | Ready |
 | `POST` | `/api/auth/refresh` | Public | None | Body: `{ refreshToken }` | 200 OK: `{ success: true, data: { tokens: { accessToken, refreshToken, expiresIn } } }` | 400 (`REFRESH_TOKEN_REQUIRED`), 401 (`REFRESH_TOKEN_INVALID`, `REFRESH_TOKEN_NOT_FOUND`, `TOKEN_REUSE_DETECTED`, `REFRESH_TOKEN_EXPIRED`) | Ready |
 | `POST` | `/api/auth/logout` | Optional | Any | Body: `{ refreshToken? }` | 200 OK: `{ success: true, message: "Logged out successfully." }` | 400 (validation) | Ready |
 | `POST` | `/api/auth/forgot-password` | Public | None | Body: `{ email }` | 200 OK: `{ success: true, data: { expiresInMinutes, resendAfterSeconds } }`. Same answer whether or not the email has an account. Emails a 6-digit code (15 min; max 1 per minute, 10 per day) | 400 (validation), 503 (`EMAIL_NOT_CONFIGURED`, `EMAIL_SEND_FAILED`) | Ready |
 | `POST` | `/api/auth/reset-password` | Public | None | Body: `{ email, code, password }` | 200 OK: same shape as login. Logs out every other device | 400 (validation; `RESET_CODE_INVALID` = wrong, expired, used, or 5 wrong tries) | Ready |
 | `GET` | `/api/auth/me` | Bearer | Any active user | Header: `Authorization: Bearer <token>` | 200 OK: `{ success: true, data: { user } }` | 401 (`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_EXPIRED`) | Ready |
-| `PATCH` | `/api/auth/me` | Bearer | Any active user | Body: `{ name?, phone? }` (name 2–100; phone `""` or `null` clears it; other fields ignored) | 200 OK: `{ success: true, data: { user } }` | 400 (`VALIDATION_ERROR` + `field`) | Ready |
+| `PATCH` | `/api/auth/me` | Bearer | Any active user | Body: `{ name?, phone?, smsReminders? }` (name 2–100; phone `""` or `null` clears it; `smsReminders: true` needs a verified `loginPhone`, else 409 `PHONE_LOGIN_REQUIRED`; other fields ignored) | 200 OK: `{ success: true, data: { user } }` | 400 (`VALIDATION_ERROR` + `field`) | Ready |
 | `DELETE` | `/api/auth/me` | Bearer | Any active user | Body: `{ password }` | 200 OK: `{ success: true, data: { deletedFamilies } }`. Families where the user was the only member are deleted with all records and files; in shared families the user leaves and their records stay, author shown as "Deleted user". Logins, push devices, reset codes and their alerts are deleted; name/email/phone wiped (email can register again). | 400 (`PASSWORD_INCORRECT`, field `password`), 409 (`HAND_OVER_FIRST`, `data.circles: [{ id, name, patientName }]` — main caretaker of a family with other members must hand over first), 503 (`ACCOUNT_DELETE_FAILED`) | Ready |
+
+#### Phone login (SMS code, Indian numbers only)
+
+`phone` may be typed in any usual form (`98765 43210`, `+91…`); it is stored as `+91XXXXXXXXXX`. Off until `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` are set.
+
+| Method | Path | Auth | Body | Success | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, smsReminders }`. Hide phone login when false, or when an older server answers 404 | – |
+| `POST` | `/api/auth/phone/send-code` | Public | `{ phone }` | `data: { expiresInMinutes, resendAfterSeconds }`. 6 digits, 10 min; max 1 per minute and 6 per day per number, `SMS_DAILY_LIMIT` for the server | 400, 429 (`PHONE_CODE_LIMIT`), 503 (`SMS_NOT_CONFIGURED`, `SMS_SEND_FAILED`) |
+| `POST` | `/api/auth/phone/verify` | Public | `{ phone, code }` | Known number: `data: { user, tokens }`. New number: `data: { isNew: true, signupToken, hasEmailAccount }` | 400 (`PHONE_CODE_INVALID`; 5 tries per code), 403 |
+| `POST` | `/api/auth/phone/register` | Public | `{ signupToken, name, termsVersion? }` (token works 30 min) | 201 `data: { user, tokens }` | 400, 401 (`PHONE_SIGNUP_EXPIRED`) |
+| `POST` | `/api/auth/phone/link` | Bearer | `{ phone, code }` | `data: { user }`: this account can now log in with the number | 400, 409 (`PHONE_IN_USE`) |
+| `DELETE` | `/api/auth/phone/link` | Bearer | – | `data: { user }` | 409 (`ONLY_LOGIN_METHOD`) |
+
+`user.loginPhone` is the verified login number (`user.phone` is only contact information). Accounts made with a phone have `email: null` and `hasPassword: false`; they delete their account with `{ code }` instead of `{ password }`.
 
 ### 4.2.1 Notifications (`/api/notifications`)
 All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`). The person who did the action is never notified.
@@ -370,12 +385,12 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 ### 4.4 Care Circle Invitations
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId`<br>Body: `{ email, role }` (`role` must be one of: `SUB_CARETAKER`, `FAMILY_MEMBER`, `PAID_DOCTOR`, `PAID_CARETAKER`) | 201 Created: `{ success: true, data: { invitation, token: "<raw_hex>", expiresAt, emailSent, emailStatus } }`. The invite link is also emailed (EN + HI) when `WEB_APP_URL` and SMTP are set; `emailStatus` is `SENT`, `NOT_CONFIGURED`, `LIMIT` (20 emails per circle per day) or `FAILED`. The invite is created either way. | 400 (validation), 403 (`FORBIDDEN`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId`<br>Body: `{ email, role }` or `{ phone, role }` (phone: needs phone login; not emailed, `email` is then `""`) (`role` must be one of: `SUB_CARETAKER`, `FAMILY_MEMBER`, `PAID_DOCTOR`, `PAID_CARETAKER`) | 201 Created: `{ success: true, data: { invitation, token: "<raw_hex>", expiresAt, emailSent, emailStatus } }`. The invite link is also emailed (EN + HI) when `WEB_APP_URL` and SMTP are set; `emailStatus` is `SENT`, `NOT_CONFIGURED`, `LIMIT` (20 emails per circle per day) or `FAILED`. The invite is created either way. | 400 (validation), 403 (`FORBIDDEN`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
 | `GET` | `/api/care-circles/:circleId/invitations` | Bearer | `MAIN_CARETAKER` | Params: `circleId` | 200 OK: `{ success: true, count, data: [invitations] }` | 403 (`FORBIDDEN`) | Ready |
 | `DELETE`| `/api/care-circles/:circleId/invitations/:invitationId` | Bearer | `MAIN_CARETAKER` | Params: `circleId`, `invitationId` | 200 OK: `{ success: true, message }` | 400 (`INVITATION_ALREADY_USED`), 403 (`FORBIDDEN`), 404 | Ready |
-| `GET` | `/api/invitations/:token` | Public | None | Params: `token` (64 hex characters) | 200 OK: `{ success: true, data: { valid: true, circleName, email, role, inviterName, expiresAt } }` | 400 (`INVITATION_ALREADY_USED`, `INVITATION_REVOKED`, `INVITATION_EXPIRED`), 404 | Ready (Deep-link invite preview) |
-| `POST` | `/api/invitations/:token/accept` | Bearer | Authenticated User (email must match) | Params: `token` | 200 OK: `{ success: true, data: { membership, role, careCircleId } }` | 400, 403 (`INVITATION_EMAIL_MISMATCH`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
-| `POST` | `/api/invitations/:token/accept-and-register` | Public | None | Params: `token`<br>Body: `{ name, password, phone?, profilePhoto? }` | 201 Created: `{ success: true, data: { user, membership, role, careCircleId, tokens } }` | 400, 409 (`USER_ALREADY_EXISTS`) | Ready (New user invite onboarding) |
+| `GET` | `/api/invitations/:token` | Public | None | Params: `token` (64 hex characters) | 200 OK: `{ success: true, data: { valid: true, circleName, email, phone, role, inviterName, expiresAt } }` | 400 (`INVITATION_ALREADY_USED`, `INVITATION_REVOKED`, `INVITATION_EXPIRED`), 404 | Ready (Deep-link invite preview) |
+| `POST` | `/api/invitations/:token/accept` | Bearer | Authenticated User (email must match, or `loginPhone` for a phone invite) | Params: `token` | 200 OK: `{ success: true, data: { membership, role, careCircleId } }` | 400, 403 (`INVITATION_EMAIL_MISMATCH`, `INVITATION_PHONE_MISMATCH`), 409 (`MEMBERSHIP_ALREADY_EXISTS`) | Ready |
+| `POST` | `/api/invitations/:token/accept-and-register` | Public | None | Params: `token`<br>Body: `{ name, password, phone?, profilePhoto?, termsVersion? }` | 201 Created: `{ success: true, data: { user, membership, role, careCircleId, tokens } }` | 400 (also `PHONE_LOGIN_REQUIRED` for a phone invite), 409 (`USER_ALREADY_EXISTS`) | Ready (New user invite onboarding) |
 
 ### 4.5 Care Tasks Coordination (`/api/care-circles/:circleId/tasks`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
@@ -413,7 +428,7 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 | `GET` | `/api/care-circles/:circleId/notes/recent/handover` | Bearer | All Members | None | 200 OK: `{ success: true, data: { note } }` | 403 | Ready (Shift banner) |
 | `GET` | `/api/care-circles/:circleId/notes/summary/daily` | Bearer | All Members | Query: `date?` (YYYY-MM-DD) | 200 OK: `{ success: true, data: { date, summary: { totalNotesCount, urgentNotesCount, handoverCount, vitalsLoggedCount, latestVitals } } }` | 403 | Ready |
 | `GET` | `/api/care-circles/:circleId/notes/:noteId` | Bearer | All Members | Params: `noteId` | 200 OK: `{ success: true, data: { note } }` | 404 (`NOTE_NOT_FOUND`) | Ready |
-| `PATCH`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId`<br>Body: updatable note fields | 200 OK: `{ success: true, data: { note } }` | 403 (`FORBIDDEN`), 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId`<br>Body: `title`, `content`, `category`, `shift`, `noteDate`, `urgency`, `vitalsSnapshot`, `dietMood` (all optional)<br>A real change sets `editedAt` and `editedBy: { id, name }`; new title, text or urgency clears `acknowledgedBy`; becoming `URGENT` alerts the family | 200 OK: `{ success: true, data: { note } }` | 403 (`FORBIDDEN`), 404 | Ready |
 | `PATCH`| `/api/care-circles/:circleId/notes/:noteId/pin` | Bearer | `MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR` | Params: `noteId`<br>Body: `{ isPinned: boolean }` | 200 OK: `{ success: true, data: { note } }` | 400, 403 (`FORBIDDEN`), 404 | Ready |
 | `POST` | `/api/care-circles/:circleId/notes/:noteId/acknowledge` | Bearer | All Members | Params: `noteId` | 200 OK: `{ success: true, data: { note } }` | 404 (`NOTE_NOT_FOUND`) | Ready (Shift acknowledgement) |
 | `DELETE`| `/api/care-circles/:circleId/notes/:noteId` | Bearer | Note Author or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `noteId` | 200 OK: `{ success: true, data: { noteId } }` | 403 (`FORBIDDEN`), 404 | Ready |
@@ -450,8 +465,52 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 | `PATCH`| `/api/care-circles/:circleId/health/symptoms/:symptomId`| Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `symptomId`<br>Body: updatable symptom fields | 200 OK: `{ success: true, data: { symptom } }` | 400, 403, 404 | Ready |
 | `DELETE`| `/api/care-circles/:circleId/health/symptoms/:symptomId`| Bearer | Author, Caretakers, or `PAID_DOCTOR` | Params: `symptomId` | 200 OK: `{ success: true, data: { symptomId } }` | 403, 404 | Ready |
 | `GET` | `/api/care-circles/:circleId/health/baseline` | Bearer | All Members | None | 200 OK: `{ success: true, isDefault: boolean, baseline: { bpSystolicMin, bpSystolicMax, heartRateMin, heartRateMax, bloodSugarFastingMin, ... criticalOverrides } }` | 403 | Ready |
-| `PUT` | `/api/care-circles/:circleId/health/baseline` | Bearer | Caretakers & Doctors (`MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR`) | Body: `{ bpSystolicMin?, bpSystolicMax?, heartRateMin?, ..., criticalOverrides?: {}, notes? }` | 200 OK: `{ success: true, message: "Clinical baseline updated successfully.", baseline }` | 400, 403 (`FORBIDDEN`) | Ready |
+| `PUT` | `/api/care-circles/:circleId/health/baseline` | Bearer | Caretakers & Doctors (`MAIN_CARETAKER`, `SUB_CARETAKER`, `PAID_DOCTOR`) | Body: `{ bpSystolicMin?, bpSystolicMax?, heartRateMin?, ..., criticalOverrides?: {}, notes? }` | 200 OK: `{ success: true, message: "Clinical baseline updated successfully.", baseline }` | 400 (`VALIDATION_ERROR` + `field` when lowest is not below highest, or outside the danger limits), 403 (`FORBIDDEN`) | Ready |
 | `GET` | `/api/care-circles/:circleId/health/doctors-brief` | Bearer | All Members | Query: `days?` (default 30) | 200 OK: `{ success: true, data: { recipient, windowDays, activeMedications, vitalsSummary, abnormalAlerts, ongoingSymptoms, recentSymptoms, adherenceRate, recentNotes, baseline } }` | 403 | Ready (Doctor consultation export) |
+
+---
+
+### 4.9.1 SOS (`/api/care-circles/:circleId/sos`, all members)
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| `POST` | `/` | `{ location?: { latitude, longitude, accuracy? } }` | 201 `data: { sos }`; everyone except the patient and the sender gets a push (type `SOS`, channel `sos`, `data.sosId`). While my alert is open, sending again returns it (200) and rings again at most once a minute |
+| `GET` | `/` | – | `data: { alerts }`: open alerts of the last 24 hours |
+| `GET` | `/:sosId` | – | `data: { sos }` with `sentBy`, `location`, `helpers: [{ user, at }]`, `resolvedAt`, `resolvedBy`. 404 `SOS_NOT_FOUND` |
+| `PATCH` | `/:sosId/location` | `{ location }` | Only the sender. Send the alert first and the location when it is found |
+| `POST` | `/:sosId/helping` | – | "I am coming" |
+| `POST` | `/:sosId/resolve` | – | Any member. The others get `SOS_OVER` |
+
+Alerts and their locations are deleted after 30 days.
+
+### 4.9.2 Live updates and edit conflicts
+
+- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds and load again only the sections whose number changed.
+- Tasks, medicines, notes, documents, the care circle (patient details) and the health baseline have `editVersion`. Send back the `editVersion` the form was filled from with `PATCH` / `PUT`. If somebody saved another edit meanwhile, the answer is 409 `EDIT_CONFLICT`: show the new version, then let the person edit again. Without `editVersion` nothing is checked (older apps).
+- Only edits count. Giving a dose, marking a task done or a note as seen does not cause a conflict. Leave `stock.currentQuantity` out of a medicine edit when the person did not change it.
+
+### 4.9.3 SMS follow-up for a missed dose
+
+The missed-dose job also texts people who set `smsReminders` (verified number; not the patient or doctor) when a dose is still not marked 90 minutes late: one text per person and medicine time, at most 6 a day per person and `SMS_REMINDER_DAILY_LIMIT` for the server. Off until `MSG91_REMINDER_TEMPLATE_ID` is set (template with `##patient##` and `##time##`).
+
+### 4.10 Entries saved on the phone without internet
+
+Safe to send late and more than once. Optional body fields:
+
+| Request | Extra fields |
+|---|---|
+| `POST .../notes` | `id`, `writtenAt` |
+| `POST .../health/vitals` | `id`, `recordedAt` |
+| `POST .../health/symptoms` | `id`, `onsetTime` |
+| `POST .../tasks` | `id` |
+| `POST .../medications/:medicationId/doses` | `id`, `administeredAt` |
+| `PATCH .../medications/doses/:doseLogId` | `administeredAt` |
+| `PATCH .../tasks/:taskId/status` | `completedAt` |
+
+- `id`: 24 hex characters made on the phone; becomes the record's id. Sending the same `id` again returns the saved record (no second record, no second alert, stock counted once).
+- Times are ISO. A missing or future time becomes "now".
+- A dose already marked by somebody else still answers 409 `DOSE_ALREADY_LOGGED`. A task that is already done keeps the first person's name and time.
+- Tests: `server/test-phone-entries.js`.
 
 ---
 

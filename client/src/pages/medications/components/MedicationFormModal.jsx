@@ -261,7 +261,11 @@ export function MedicationFormModal({
       stock: trackStock
         ? {
             tracked: true,
-            currentQuantity: Number(currentQuantity) || 0,
+            // Left out when untouched: a dose given meanwhile has already changed it.
+            currentQuantity:
+              isEditing && initialData.stock?.tracked !== false && Number(currentQuantity) === initialData.stock?.currentQuantity
+                ? undefined
+                : Number(currentQuantity) || 0,
             unit: unit.trim() || 'tablets',
             lowStockThreshold: Number(lowStockThreshold) || 10,
             packageSize: Number(packageSize) || 60,
@@ -279,7 +283,7 @@ export function MedicationFormModal({
         result = await medicationApi.updateMedication(
           circleId,
           initialData.id || initialData._id,
-          payload
+          { ...payload, editVersion: initialData.editVersion }
         );
       } else {
         result = await medicationApi.createMedication(circleId, payload);
