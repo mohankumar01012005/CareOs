@@ -14,6 +14,7 @@ const DoctorVisit = require("../models/DoctorVisit");
 const DoseLog = require("../models/DoseLog");
 const Medication = require("../models/Medication");
 const MedicinePhoto = require("../models/MedicinePhoto");
+const PatientPhoto = require("../models/PatientPhoto");
 const Notification = require("../models/Notification");
 const ReminderSms = require("../models/ReminderSms");
 const SosAlert = require("../models/SosAlert");
@@ -75,6 +76,7 @@ const CIRCLE_DATA_MODELS = [
   Medication,
   MedicinePhoto,
   Notification,
+  PatientPhoto,
   SosAlert,
   SymptomLog,
   VitalReading,

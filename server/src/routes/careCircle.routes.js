@@ -1,7 +1,10 @@
 const express = require("express");
 const router = express.Router();
 
+const multer = require("multer");
 const careCircleController = require("../controllers/careCircle.controller");
+const { MAX_PHOTO_BYTES } = require("../controllers/profilePhoto.controller");
+const { savePatientPhoto, removePatientPhoto } = require("../controllers/patientPhoto.controller");
 const { searchCircle } = require("../controllers/search.controller");
 const invitationController = require("../controllers/invitation.controller");
 const medicationRoutes = require("./medication.routes");
@@ -25,7 +28,7 @@ const {
   updateMemberRoleValidationRules,
 } = require("../validators/careCircle.validator");
 const { getChanges, trackChanges } = require("../utils/changes.util");
-const { CARETAKER_ROLES } = require("../constants/roles");
+const { CARETAKER_ROLES, CAREOS_ROLES } = require("../constants/roles");
 const {
   createInvitationValidationRules,
   invitationIdParamValidationRules,
@@ -95,6 +98,31 @@ router.patch(
   verifyCircleMembership,
   requireCircleRole(CARETAKER_ROLES),
   careCircleController.updateCareCircle
+);
+
+/**
+ * @route   POST | DELETE /api/care-circles/:circleId/patient-photo
+ * @desc    The patient's profile photo (multipart: file, at most 300 KB), or remove it
+ * @access  Private (Main Caretaker or the patient)
+ */
+const PATIENT_PHOTO_ROLES = [CAREOS_ROLES.MAIN_CARETAKER, CAREOS_ROLES.CARE_RECEIVER];
+const patientPhotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } });
+router.post(
+  "/:circleId/patient-photo",
+  authenticate,
+  circleIdParamValidationRules,
+  validate,
+  requireCircleRole(PATIENT_PHOTO_ROLES),
+  patientPhotoUpload.single("file"),
+  savePatientPhoto
+);
+router.delete(
+  "/:circleId/patient-photo",
+  authenticate,
+  circleIdParamValidationRules,
+  validate,
+  requireCircleRole(PATIENT_PHOTO_ROLES),
+  removePatientPhoto
 );
 
 /**

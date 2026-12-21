@@ -55,7 +55,8 @@ const createCareCircle = async (req, res, next) => {
                 ? String(recipient.emergencyContact.phone).trim()
                 : null,
             },
-            profilePhoto: recipient.profilePhoto ? String(recipient.profilePhoto).trim() : null,
+            // Set only by uploading (POST /:circleId/patient-photo), never as a typed address.
+            profilePhoto: null,
             createdBy: userId,
           },
         ],
