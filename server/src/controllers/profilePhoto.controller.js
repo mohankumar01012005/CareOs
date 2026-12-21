@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const ProfilePhoto = require("../models/ProfilePhoto");
+const MedicinePhoto = require("../models/MedicinePhoto");
 const CareCircleMember = require("../models/CareCircleMember");
 const { MEMBERSHIP_STATUS } = require("../constants/roles");
 const { bumpChange } = require("../utils/changes.util");
@@ -47,11 +48,11 @@ const removePhoto = async (req, res, next) => {
   }
 };
 
-/** GET /api/photos/:token — no login needed, because image tags cannot send one; the token is the secret. */
+/** GET /api/photos/:token (people and medicines) — no login needed, because image tags cannot send one; the token is the secret. */
 const getPhoto = async (req, res, next) => {
   try {
     const { token } = req.params;
-    const photo = /^[0-9a-f]{48}$/.test(token) ? await ProfilePhoto.findOne({ token }) : null;
+    const photo = /^[0-9a-f]{48}$/.test(token) ? (await ProfilePhoto.findOne({ token })) || (await MedicinePhoto.findOne({ token })) : null;
     if (!photo) return refuse(res, 404, "PHOTO_NOT_FOUND", "This photo was changed or removed.");
     return res
       .set({

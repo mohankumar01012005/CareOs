@@ -110,6 +110,8 @@ const createDocumentValidationRules = [
 ];
 
 const uploadDocumentValidationRules = [
+  body("visitId").optional().isMongoId().withMessage("Invalid visit ID format"),
+
   body("title")
     .trim()
     .notEmpty()

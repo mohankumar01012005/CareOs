@@ -480,6 +480,7 @@ const getTodaySchedule = async (req, res, next) => {
           dosage: med.dosage,
           form: med.form,
           formDetails: med.formDetails,
+          photo: med.photo,
           doseQuantity: sch.doseQuantity || 1,
           scheduledTime: sch.time || timeline[slotKey].scheduledTime,
           instructions: sch.instructions || med.instructions,

@@ -7,6 +7,10 @@
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
+    "api/daily-reminders.mjs": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
     "api/weekly-summary.mjs": {
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
@@ -14,6 +18,7 @@
   },
   "schedules": {
     "missed-doses": { "schedule": "*/15 * * * *", "function": "api/missed-doses" },
+    "daily-reminders": { "schedule": "30 1,12 * * *", "function": "api/daily-reminders" },
     "weekly-summary": { "schedule": "30 4-7 * * 0", "function": "api/weekly-summary" }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]

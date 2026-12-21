@@ -4,7 +4,7 @@ const DoseLog = require("../models/DoseLog");
 const Medication = require("../models/Medication");
 const Notification = require("../models/Notification");
 const { CIRCLE_STATUS, MEDICATION_STATUS } = require("../constants/roles");
-const { notifyDoseMissed } = require("../utils/notify.util");
+const { medicineLabel, notifyDoseMissed } = require("../utils/notify.util");
 const { remindBySms } = require("../utils/reminderSms.util");
 
 /**
@@ -54,12 +54,6 @@ const lateDoses = (medication, now) => {
     }
   }
   return late;
-};
-
-/** "Amlodipine 5mg" — without repeating the dose when the name already has it ("Metformin 500mg"). */
-const medicineLabel = ({ name, dosage }) => {
-  const dose = (dosage || "").trim();
-  return dose && !name.toLowerCase().includes(dose.toLowerCase()) ? `${name} ${dose}` : name;
 };
 
 const runMissedDoses = async (now = Date.now()) => {

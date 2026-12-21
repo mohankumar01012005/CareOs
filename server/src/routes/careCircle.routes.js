@@ -223,6 +223,8 @@ router.use("/:circleId/documents", careDocumentRoutes);
  */
 router.use("/:circleId/health", healthTrackerRoutes);
 
+router.use("/:circleId/visits", require("./doctorVisit.routes"));
+
 // Ask the family for help (see sos.controller.js)
 router.use("/:circleId/sos", sosRoutes);
 

@@ -23,6 +23,11 @@ const PUSH_TEXT = {
     SOS: ["🆘 SOS: help needed", (d) => `${d.actorName} needs help now (${d.patientName}'s family). Open CareOS or call.`],
     SOS_OVER: ["SOS is over", (d) => `${d.actorName} marked the SOS in ${d.patientName}'s family as over.`],
     DOSE_MISSED: ["Medicine not marked as given", (d) => `${d.patientName}'s ${formatClock(d.time)} medicine is not marked as given yet. Please check.`],
+    STOCK_LOW: ["Medicine is finishing", (d) => `Some of ${d.patientName}'s medicines need to be bought soon. Open CareOS to see the list.`],
+    VISIT_SOON: [
+      "Doctor visit",
+      (d) => `${d.patientName} has a doctor visit ${d.when === "TODAY" ? "today" : "tomorrow"}${d.time ? ` at ${formatClock(d.time)}` : ""}. See what to take with you.`,
+    ],
   },
   hi: {
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
@@ -32,7 +37,21 @@ const PUSH_TEXT = {
     SOS: ["🆘 SOS: मदद चाहिए", (d) => `${d.actorName} को अभी मदद चाहिए (${d.patientName} का परिवार)। CareOS खोलें या फ़ोन करें।`],
     SOS_OVER: ["SOS ख़त्म हुआ", (d) => `${d.actorName} ने ${d.patientName} के परिवार का SOS ख़त्म किया।`],
     DOSE_MISSED: ["दवा दी गई या नहीं?", (d) => `${d.patientName} की ${formatClock(d.time)} की दवा अभी तक "दी गई" नहीं की गई है। कृपया देखें।`],
+    STOCK_LOW: ["दवाई ख़त्म होने वाली है", (d) => `${d.patientName} की कुछ दवाइयाँ जल्दी ख़रीदनी हैं। सूची देखने के लिए CareOS खोलें।`],
+    VISIT_SOON: [
+      "डॉक्टर के पास जाना है",
+      (d) => `${d.patientName} को ${d.when === "TODAY" ? "आज" : "कल"}${d.time ? ` ${formatClock(d.time)} पर` : ""} डॉक्टर के पास जाना है। देखें कि साथ क्या ले जाना है।`,
+    ],
   },
+};
+
+/** Apps older than these types open the Medicines screen; newer ones go by `screen`. */
+const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDICINE", screen: "shopping" } };
+
+/** "Amlodipine 5mg" — without repeating the dose when the name already has it ("Metformin 500mg"). */
+const medicineLabel = ({ name, dosage }) => {
+  const dose = (dosage || "").trim();
+  return dose && !name.toLowerCase().includes(dose.toLowerCase()) ? `${name} ${dose}` : name;
 };
 
 const sendPush = async (saved) => {
@@ -54,11 +73,11 @@ const sendPush = async (saved) => {
         channelId: n.type === "SOS" ? "sos" : "family",
         data: {
           id: n._id.toString(),
-          // "MEDICINE" opens the Medicines screen, also in app versions older than this alert.
-          type: n.type === "DOSE_MISSED" ? "MEDICINE" : n.type,
+          ...(PUSH_TYPE[n.type] || { type: n.type }),
           circleId: n.careCircle.toString(),
           ...(n.data.taskId && { taskId: n.data.taskId }),
           ...(n.data.sosId && { sosId: n.data.sosId }),
+          ...(n.data.visitId && { visitId: n.data.visitId }),
         },
       };
     });
@@ -110,31 +129,47 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
 };
 
 /**
- * Tell the family that the medicines of one time are not marked as given. Returns how many people were told.
- * Safe to repeat: `key` names the dose time, and each person gets one entry per key.
+ * For scheduled jobs: tells family, caretakers and helpers (not the patient or doctor) and returns how many people
+ * were told. Safe to repeat: each person gets one entry per `key`.
  */
-const notifyDoseMissed = async ({ careCircle, key, time, medicines }) => {
+const notifyOnce = async ({ careCircle, type, key, data }) => {
   const userIds = await activeMemberIds(careCircle._id, {
     $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR],
   });
   const entries = userIds.map((user) => ({
     user,
     careCircle: careCircle._id,
-    type: "DOSE_MISSED",
+    type,
     dedupeKey: `${key}|${user}`,
     data: {
       patientName: careCircle.careRecipient?.fullName || careCircle.name,
-      time,
-      medicines: medicines.join(", "),
+      ...data,
     },
   }));
   const saved = await Notification.insertMany(entries, { ordered: false }).catch((error) => {
     if (error.code === 11000) return error.insertedDocs || []; // the others were told before
     throw error;
   });
-  if (saved.length) await sendPush(saved).catch((error) => console.error("Push failed: DOSE_MISSED", error.name));
+  if (saved.length) await sendPush(saved).catch((error) => console.error("Push failed:", type, error.name));
   return saved.length;
 };
+
+/** The medicines of one time are not marked as given. `key` names the dose time. */
+const notifyDoseMissed = ({ careCircle, key, time, medicines }) =>
+  notifyOnce({ careCircle, type: "DOSE_MISSED", key, data: { time, medicines: medicines.join(", ") } });
+
+/** These medicines are finishing or have finished. */
+const notifyLowStock = ({ careCircle, key, medicines }) =>
+  notifyOnce({ careCircle, type: "STOCK_LOW", key, data: { medicines: medicines.map(medicineLabel).join(", ") } });
+
+/** A visit today or tomorrow. A visit moved to another day is announced again. */
+const notifyVisitSoon = ({ careCircle, visit, when }) =>
+  notifyOnce({
+    careCircle,
+    type: "VISIT_SOON",
+    key: `visit|${visit._id}|${visit.date}|${when}`,
+    data: { visitId: visit._id.toString(), actorName: visit.doctorName, date: visit.date, time: visit.time, when },
+  });
 
 const activeMemberIds = async (circleId, roleFilter) => {
   const members = await CareCircleMember.find({
@@ -164,4 +199,4 @@ const notifyCaretakers = async (event) => {
   }
 };
 
-module.exports = { notifyDoseMissed, notifyUsers, notifyCarers, notifyCaretakers };
+module.exports = { medicineLabel, notifyDoseMissed, notifyLowStock, notifyVisitSoon, notifyUsers, notifyCarers, notifyCaretakers };

@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const CareDocument = require("../models/CareDocument");
+const DoctorVisit = require("../models/DoctorVisit");
 const {
   CAREOS_ROLES,
   CARETAKER_ROLES,
@@ -148,6 +149,11 @@ const uploadDocumentFile = async (req, res, next) => {
       });
     }
 
+    const { visitId } = req.body;
+    if (visitId && !(await DoctorVisit.exists({ _id: visitId, careCircle: circleId }))) {
+      return res.status(404).json({ success: false, message: "This visit was deleted.", code: "VISIT_NOT_FOUND" });
+    }
+
     // 3. Generate unique ObjectId and S3 Object Key
     const docId = new mongoose.Types.ObjectId();
     const s3Key = buildS3ObjectKey({
@@ -183,6 +189,7 @@ const uploadDocumentFile = async (req, res, next) => {
       careCircle: circleId,
       careRecipient: careRecipientId,
       uploadedBy: req.userId,
+      visit: visitId || null,
       title: title.trim(),
       description: description ? description.trim() : null,
       category: category || "OTHER",
@@ -347,6 +354,7 @@ const getCircleDocuments = async (req, res, next) => {
     const filter = visibleDocumentsFilter(circleId, userRole, userId);
 
     if (category) filter.category = category;
+    if (mongoose.isValidObjectId(req.query.visit)) filter.visit = req.query.visit;
 
     if (privacyLevel) {
       if (privacyLevel === DOCUMENT_PRIVACY_LEVELS.PERSONAL) {

@@ -10,8 +10,10 @@ const CareDocument = require("../models/CareDocument");
 const CareNote = require("../models/CareNote");
 const CareTask = require("../models/CareTask");
 const ClinicalBaseline = require("../models/ClinicalBaseline");
+const DoctorVisit = require("../models/DoctorVisit");
 const DoseLog = require("../models/DoseLog");
 const Medication = require("../models/Medication");
+const MedicinePhoto = require("../models/MedicinePhoto");
 const Notification = require("../models/Notification");
 const ReminderSms = require("../models/ReminderSms");
 const SosAlert = require("../models/SosAlert");
@@ -68,8 +70,10 @@ const CIRCLE_DATA_MODELS = [
   CareNote,
   CareTask,
   ClinicalBaseline,
+  DoctorVisit,
   DoseLog,
   Medication,
+  MedicinePhoto,
   Notification,
   SosAlert,
   SymptomLog,

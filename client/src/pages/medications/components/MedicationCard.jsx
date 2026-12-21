@@ -59,7 +59,11 @@ export function MedicationCard({
                 ? 'bg-surface-container text-outline'
                 : 'bg-primary-container/20 text-primary'
             }`}>
-              <Icon name={formIcon} size={24} />
+              {medication.photo ? (
+                <img src={medication.photo} alt={`Photo of ${medication.name}`} className="w-full h-full rounded-xl object-cover" />
+              ) : (
+                <Icon name={formIcon} size={24} />
+              )}
             </div>
 
             <div className="flex flex-col min-w-0">

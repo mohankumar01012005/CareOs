@@ -32,6 +32,23 @@ export function describeNotification({ type, data = {} }) {
         icon: 'medication',
         path: '/medicines',
       };
+    case 'STOCK_LOW':
+      return {
+        title: `${patient}'s medicines need to be bought soon`,
+        detail: data.medicines,
+        icon: 'shopping_cart',
+        path: '/medicines',
+      };
+    case 'VISIT_SOON': {
+      const day = data.when === 'TODAY' ? 'today' : 'tomorrow';
+      const time = clock(data.time);
+      return {
+        title: `${patient} has a doctor visit ${day}${time ? ` at ${time}` : ''}`,
+        detail: [data.actorName, 'See the phone app for what to take'].filter(Boolean).join(' · '),
+        icon: 'stethoscope',
+        path: '/dashboard',
+      };
+    }
     case 'SOS':
       return { title: `SOS: ${who} needs help`, detail: patient, icon: 'emergency', path: '/dashboard' };
     case 'SOS_OVER':

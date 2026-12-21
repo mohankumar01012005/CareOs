@@ -95,6 +95,8 @@ const careDocumentSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    // The doctor visit this paper comes from, e.g. a new prescription
+    visit: { type: mongoose.Schema.Types.ObjectId, ref: "DoctorVisit", default: null },
     s3Etag: {
       type: String,
       default: null,

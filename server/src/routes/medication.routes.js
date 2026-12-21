@@ -19,6 +19,11 @@ const {
   updateDoseLogValidationRules,
 } = require("../validators/medication.validator");
 const { MEDICATION_MANAGER_ROLES } = require("../constants/roles");
+const multer = require("multer");
+const { MAX_PHOTO_BYTES } = require("../controllers/profilePhoto.controller");
+const { saveMedicinePhoto, removeMedicinePhoto } = require("../controllers/medicinePhoto.controller");
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } });
 
 // Common pipeline for all circle-scoped medication routes:
 // 1. authenticate (JWT)
@@ -162,6 +167,27 @@ router.patch(
   validate,
   requireCircleRole(MEDICATION_MANAGER_ROLES),
   medicationController.refillStock
+);
+
+/**
+ * @route   POST | DELETE /api/care-circles/:circleId/medications/:medicationId/photo
+ * @desc    Photo of the strip or bottle (multipart: file, at most 300 KB), or remove it
+ * @access  Private (Caretakers & Doctors)
+ */
+router.post(
+  "/:medicationId/photo",
+  medicationIdParamValidationRules,
+  validate,
+  requireCircleRole(MEDICATION_MANAGER_ROLES),
+  upload.single("file"),
+  saveMedicinePhoto
+);
+router.delete(
+  "/:medicationId/photo",
+  medicationIdParamValidationRules,
+  validate,
+  requireCircleRole(MEDICATION_MANAGER_ROLES),
+  removeMedicinePhoto
 );
 
 module.exports = router;

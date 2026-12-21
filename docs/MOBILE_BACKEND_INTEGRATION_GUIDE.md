@@ -361,9 +361,11 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 `user.loginPhone` is the verified login number (`user.phone` is only contact information). Accounts made with a phone have `email: null` and `hasPassword: false`; they delete their account with `{ code }` instead of `{ password }`.
 
 ### 4.2.1 Notifications (`/api/notifications`)
-All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`). The person who did the action is never notified.
+All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`), `STOCK_LOW` (a medicine is finishing or finished) and `VISIT_SOON` (doctor visit today or tomorrow; `data.visitId`, `data.date`, `data.time`, `data.when` `TODAY` / `TOMORROW`). The person who did the action is never notified.
 
 `DOSE_MISSED` is made by a private Vercel job every 15 minutes (`server/api/missed-doses.mjs`, `server/src/jobs/missedDoses.js`): a dose 1 to 4 hours late with no dose record, one alert per patient and medicine time. Times are Indian time. Not sent for `weekly` / `every_other_day` / `as_needed` medicines, or when nobody in the circle recorded a dose in the last 7 days.
+
+`STOCK_LOW` and `VISIT_SOON` are made by a private Vercel job at 7:00 and 18:00 Indian time (`server/api/daily-reminders.mjs`). Stock: one message per patient for all medicines with 5 days or less left, and once more when one has finished; buying more starts it again. Visits: the evening before, and in the morning of the day.
 
 | Method | URL Path | Request Body | Success Response |
 |---|---|---|---|
@@ -372,7 +374,7 @@ All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (t
 | `POST` | `/api/notifications/devices` | `{ token, language: "en" \| "hi" }` (Expo push token; call on every app start) | `{ success: true }` |
 | `DELETE` | `/api/notifications/devices` | `{ token }` (on log out) | `{ success: true }` |
 
-Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text, task titles or medicine names. A `DOSE_MISSED` push has `data.type` `"MEDICINE"` (opens Medicines, also in older apps).
+Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text, task titles or medicine names. A `DOSE_MISSED` push has `data.type` `"MEDICINE"` (opens Medicines, also in older apps). So has a `STOCK_LOW` push, with `data.screen` `"shopping"`. A `VISIT_SOON` push has `data.visitId`.
 
 ### 4.3 Care Circles & Onboarding (`/api/care-circles`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
@@ -422,6 +424,7 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 | `POST` | `/api/care-circles/:circleId/medications/:medicationId/doses` | Bearer | All Members | Params: `medicationId`<br>Body: `{ slot, scheduledDate?, status?, scheduledTime?, administeredAt?, quantityTaken?, notes?, skipReason? }` | 201 Created: `{ success: true, data: { doseLog, stockRemaining } }` | 400, 409 (`DOSE_ALREADY_LOGGED`), 404 | Ready (One-tap dose logger) |
 | `GET` | `/api/care-circles/:circleId/medications/:medicationId/doses` | Bearer | All Members | Params: `medicationId`<br>Query: `page?`, `limit?` | 200 OK: `{ success: true, count, total, data: { doses } }` | 404 | Ready |
 | `PATCH`| `/api/care-circles/:circleId/medications/:medicationId/refill` | Bearer | Caretakers & Doctors | Params: `medicationId`<br>Body: `{ quantity, packageSize?, pharmacy? }` | 200 OK: `{ success: true, data: { medicationId, stock } }` | 400, 403, 404 | Ready |
+| `POST` / `DELETE` | `/api/care-circles/:circleId/medications/:medicationId/photo` | Bearer | Caretakers & Doctors | `POST`: `multipart/form-data`, one JPEG in `file` (small, the app shrinks it) | 200 OK: `{ success: true, data: { medication } }` with a new photo address | 400, 403, 404 | Ready |
 
 ### 4.7 Care Notes & Shift Handover (`/api/care-circles/:circleId/notes`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
@@ -489,9 +492,25 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push t
 
 Alerts and their locations are deleted after 30 days.
 
+### 4.9.5 Doctor visits (`/api/care-circles/:circleId/visits`)
+
+All members can read. `MAIN_CARETAKER`, `SUB_CARETAKER` and `FAMILY_MEMBER` plan and change visits. Helpers and doctors can tick, add questions, write `doctorSaid` and set `status: "DONE"`. The patient only reads.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| `GET` | `/` | – | `data: { visits }` |
+| `POST` | `/` | `{ doctorName, date: "YYYY-MM-DD", time?: "HH:MM", place?, phone?, reason?, companion?, carry?: [{ key } or { text }], questions?: [{ text }] }`. Keys: `PRESCRIPTIONS`, `REPORTS`, `MEDICINES`, `READINGS`, `ID_CARD`, `INSURANCE`, `MONEY` | 201 `data: { visit }`. 400 `ASSIGNEE_NOT_MEMBER` when the companion is not in the family |
+| `GET` | `/:visitId` | – | `data: { visit }`. 404 `VISIT_NOT_FOUND` |
+| `PATCH` | `/:visitId` | The same fields, `status` (`PLANNED`, `DONE`, `CANCELLED`), `doctorSaid`, `editVersion?` | 409 `EDIT_CONFLICT` as in 4.9.2. Send the `_id` of carry and question entries that stay |
+| `POST` | `/:visitId/questions` | `{ text }` | Adds one question. 409 `TOO_MANY_QUESTIONS` after 30 |
+| `PATCH` | `/:visitId/items/:itemId` | `{ done }` | Ticks one thing to carry or one question |
+| `DELETE` | `/:visitId` | – | Caretakers, or the person who added it. Its papers stay in the document vault |
+
+A photo of the prescription is a normal document (4.8): send `visitId` with the upload, list them with `?visit=<id>`.
+
 ### 4.9.2 Live updates and edit conflicts
 
-- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds and load again only the sections whose number changed.
+- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos, visits } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds and load again only the sections whose number changed.
 - Tasks, medicines, notes, documents, the care circle (patient details) and the health baseline have `editVersion`. Send back the `editVersion` the form was filled from with `PATCH` / `PUT`. If somebody saved another edit meanwhile, the answer is 409 `EDIT_CONFLICT`: show the new version, then let the person edit again. Without `editVersion` nothing is checked (older apps).
 - Only edits count. Giving a dose, marking a task done or a note as seen does not cause a conflict. Leave `stock.currentQuantity` out of a medicine edit when the person did not change it.
 

@@ -118,7 +118,11 @@ export function MedicationDetailModal({
           <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-surface-container-low border border-outline-variant/30">
             <div className="flex items-start gap-3.5">
               <div className="w-12 h-12 rounded-xl bg-primary-container/30 text-primary flex items-center justify-center shrink-0">
-                <Icon name={formIcon} size={28} />
+                {med.photo ? (
+                  <img src={med.photo} alt={`Photo of ${med.name}`} className="w-full h-full rounded-xl object-cover" />
+                ) : (
+                  <Icon name={formIcon} size={28} />
+                )}
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-2 flex-wrap">

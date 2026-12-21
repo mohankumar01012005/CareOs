@@ -200,6 +200,10 @@ const medicationSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // What the family was last told about the stock: "OK", "LOW" or "OUT" (see jobs/medicineStock.js)
+    stockLevel: { type: String, enum: ["OK", "LOW", "OUT", null], default: null },
+    // Address of the photo of the strip or bottle (see MedicinePhoto)
+    photo: { type: String, default: null },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
