@@ -1,7 +1,7 @@
 const Notification = require("../models/Notification");
 const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
-const { formatClock } = require("./clock.util");
+const { formatClock, formatDay } = require("./clock.util");
 const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 
 /**
@@ -28,6 +28,22 @@ const PUSH_TEXT = {
       "Doctor visit",
       (d) => `${d.patientName} has a doctor visit ${d.when === "TODAY" ? "today" : "tomorrow"}${d.time ? ` at ${formatClock(d.time)}` : ""}. See what to take with you.`,
     ],
+    VISIT_REQUEST: [
+      "Visit request",
+      (d) =>
+        d.answer === "CANCELLED"
+          ? `${d.actorName} cancelled ${d.patientName}'s visit on ${visitAt(d, "en")}.`
+          : `${d.actorName} asked for a visit for ${d.patientName} on ${visitAt(d, "en")}. Please accept, reschedule or cancel.`,
+    ],
+    VISIT_REPLY: [
+      "Doctor's answer",
+      (d) =>
+        ({
+          ACCEPTED: `${d.actorName} accepted ${d.patientName}'s visit on ${visitAt(d, "en")}.`,
+          RESCHEDULED: `${d.actorName} moved ${d.patientName}'s visit to ${visitAt(d, "en")}. Open CareOS to see why.`,
+          CANCELLED: `${d.actorName} cancelled ${d.patientName}'s visit on ${visitAt(d, "en")}. Open CareOS to see why.`,
+        })[d.answer],
+    ],
   },
   hi: {
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
@@ -42,8 +58,29 @@ const PUSH_TEXT = {
       "डॉक्टर के पास जाना है",
       (d) => `${d.patientName} को ${d.when === "TODAY" ? "आज" : "कल"}${d.time ? ` ${formatClock(d.time)} पर` : ""} डॉक्टर के पास जाना है। देखें कि साथ क्या ले जाना है।`,
     ],
+    VISIT_REQUEST: [
+      "विज़िट का अनुरोध",
+      (d) =>
+        d.answer === "CANCELLED"
+          ? `${d.actorName} ने ${d.patientName} की ${visitAt(d, "hi")} की विज़िट रद्द कर दी।`
+          : `${d.actorName} ने ${d.patientName} के लिए ${visitAt(d, "hi")} को विज़िट माँगी है। कृपया मानें, समय बदलें या रद्द करें।`,
+    ],
+    VISIT_REPLY: [
+      "डॉक्टर का जवाब",
+      (d) =>
+        ({
+          ACCEPTED: `${d.actorName} ने ${d.patientName} की ${visitAt(d, "hi")} की विज़िट मान ली।`,
+          RESCHEDULED: `${d.actorName} ने ${d.patientName} की विज़िट ${visitAt(d, "hi")} कर दी। कारण CareOS में देखें।`,
+          CANCELLED: `${d.actorName} ने ${d.patientName} की ${visitAt(d, "hi")} की विज़िट रद्द कर दी। कारण CareOS में देखें।`,
+        })[d.answer],
+    ],
   },
 };
+
+/** "24 Dec, 10:30 AM" — never the reason or the note: a push can be read on a locked phone. */
+function visitAt(d, language) {
+  return [formatDay(d.date, language), d.time ? formatClock(d.time) : null].filter(Boolean).join(", ");
+}
 
 /** Apps older than these types open the Medicines screen; newer ones go by `screen`. */
 const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDICINE", screen: "shopping" } };
@@ -171,6 +208,32 @@ const notifyVisitSoon = ({ careCircle, visit, when }) =>
     data: { visitId: visit._id.toString(), actorName: visit.doctorName, date: visit.date, time: visit.time, when },
   });
 
+/** Ask the visit's doctor to answer (new or changed visit), or tell them the family cancelled it. */
+const notifyVisitRequest = ({ careCircle, actor, visit, cancelled = false }) =>
+  notifyUsers({
+    userIds: [visit.doctor],
+    careCircle,
+    actor,
+    type: "VISIT_REQUEST",
+    data: { visitId: visit._id.toString(), date: visit.date, time: visit.time, answer: cancelled ? "CANCELLED" : null },
+  });
+
+/** The doctor accepted, moved or cancelled: tell the family, caretakers and helpers (not the patient or other doctors). */
+const notifyVisitReply = async ({ careCircle, actor, visit, answer }) => {
+  try {
+    const userIds = await activeMemberIds(careCircle._id, { $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR] });
+    await notifyUsers({
+      userIds,
+      careCircle,
+      actor,
+      type: "VISIT_REPLY",
+      data: { visitId: visit._id.toString(), date: visit.date, time: visit.time, answer },
+    });
+  } catch (error) {
+    console.error("Notification failed: VISIT_REPLY", error.name);
+  }
+};
+
 const activeMemberIds = async (circleId, roleFilter) => {
   const members = await CareCircleMember.find({
     careCircle: circleId,
@@ -199,4 +262,14 @@ const notifyCaretakers = async (event) => {
   }
 };
 
-module.exports = { medicineLabel, notifyDoseMissed, notifyLowStock, notifyVisitSoon, notifyUsers, notifyCarers, notifyCaretakers };
+module.exports = {
+  medicineLabel,
+  notifyDoseMissed,
+  notifyLowStock,
+  notifyVisitSoon,
+  notifyVisitRequest,
+  notifyVisitReply,
+  notifyUsers,
+  notifyCarers,
+  notifyCaretakers,
+};

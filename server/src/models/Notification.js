@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER"];
+const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER", "VISIT_REQUEST", "VISIT_REPLY"];
 const KEEP_DAYS = 30;
 
 /**
@@ -28,6 +28,9 @@ const notificationSchema = new mongoose.Schema(
       visitId: { type: String, default: null },
       date: { type: String, default: null }, // "YYYY-MM-DD"
       when: { type: String, enum: ["TODAY", "TOMORROW", null], default: null },
+      // VISIT_REQUEST: null = asked (or asked again after a change), CANCELLED = the family cancelled.
+      // VISIT_REPLY: ACCEPTED, RESCHEDULED or CANCELLED by the doctor.
+      answer: { type: String, enum: ["ACCEPTED", "RESCHEDULED", "CANCELLED", null], default: null },
     },
     // Set by scheduled jobs, so running twice never tells the same person twice.
     dedupeKey: { type: String },

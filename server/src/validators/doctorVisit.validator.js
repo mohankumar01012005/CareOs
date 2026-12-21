@@ -1,6 +1,6 @@
 const { body, param } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
-const { CARRY_KEYS, VISIT_STATUSES } = require("../models/DoctorVisit");
+const { CARRY_KEYS, VISIT_STATUSES, VISIT_ANSWERS } = require("../models/DoctorVisit");
 
 const MAX_ITEMS = 30;
 
@@ -25,6 +25,7 @@ const shared = [
   text("doctorSaid", 2000),
   body("time").optional({ nullable: true }).matches(/^([01]\d|2[0-3]):[0-5]\d$/).withMessage("time must be HH:MM"),
   body("companion").optional({ nullable: true }).isMongoId().withMessage("companion must be a member"),
+  body("doctor").optional({ nullable: true }).isMongoId().withMessage("doctor must be a doctor of this family"),
   body("carry").optional().isArray({ max: MAX_ITEMS }).withMessage(`carry can have up to ${MAX_ITEMS} things`),
   body("carry.*").isObject().withMessage("Each thing to carry must be an object"),
   body("carry.*._id").optional().isMongoId(),
@@ -56,6 +57,15 @@ const updateVisitRules = [
   body("editVersion").optional().isInt({ min: 0 }),
 ];
 const tickRules = [param("itemId").isMongoId().withMessage("Invalid item ID format"), body("done").isBoolean({ strict: true }).withMessage("done must be true or false")];
+const answerRules = [
+  body("answer").isIn(VISIT_ANSWERS).withMessage(`answer must be one of: ${VISIT_ANSWERS.join(", ")}`),
+  text("note", 500),
+  body("date")
+    .if(body("answer").equals("RESCHEDULE"))
+    .custom(realDate),
+  body("time").optional({ nullable: true }).matches(/^([01]\d|2[0-3]):[0-5]\d$/).withMessage("time must be HH:MM"),
+  body("editVersion").optional().isInt({ min: 0 }),
+];
 const questionRules = [...phoneEntryRules(), body("text").isString().trim().isLength({ min: 2, max: 300 }).withMessage("A question must be 2 to 300 characters")];
 
-module.exports = { MAX_ITEMS, visitIdRules, createVisitRules, updateVisitRules, tickRules, questionRules };
+module.exports = { MAX_ITEMS, visitIdRules, createVisitRules, updateVisitRules, answerRules, tickRules, questionRules };

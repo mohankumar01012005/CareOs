@@ -507,6 +507,9 @@ All members can read. `MAIN_CARETAKER`, `SUB_CARETAKER` and `FAMILY_MEMBER` plan
 | `PATCH` | `/:visitId/items/:itemId` | `{ done }` | Ticks one thing to carry or one question |
 | `DELETE` | `/:visitId` | – | Caretakers, or the person who added it. Its papers stay in the document vault |
 
+**Visit requests to a doctor in CareOS.** Send `doctor` (user id of an active `PAID_DOCTOR` member; else 400 `DOCTOR_NOT_MEMBER`) when creating or changing a visit. The visit then has `request: { status: PENDING | ACCEPTED | RESCHEDULED | CANCELLED, note, answeredAt, fromDate, fromTime }` and the doctor gets a `VISIT_REQUEST` notification. When the family changes `doctor`, `date` or `time`, or plans a cancelled visit again, `request.status` goes back to `PENDING` and the doctor is asked again; when the family cancels, the doctor gets `VISIT_REQUEST` with `data.answer = CANCELLED`. `doctor: null` removes the link (`request.status` null).
+`POST /api/care-circles/:circleId/visits/:visitId/answer` — only the linked doctor. Body `{ answer: ACCEPT | RESCHEDULE | CANCEL, note? (≤ 500), date + time? (RESCHEDULE), editVersion? }`. RESCHEDULE moves the visit (old day/time kept in `request.fromDate/fromTime`; 400 `DATE_IN_PAST`, `SAME_TIME`); CANCEL sets `status: CANCELLED`. 403 for anyone else, 409 `VISIT_NOT_PLANNED` when done or cancelled. Family, caretakers and helpers (not the patient or other doctors) get `VISIT_REPLY` with `data.answer`; the note is never in the push.
+
 A photo of the prescription is a normal document (4.8): send `visitId` with the upload, list them with `?visit=<id>`.
 
 ### 4.9.2 Live updates and edit conflicts
