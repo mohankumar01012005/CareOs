@@ -182,6 +182,13 @@ async function run() {
     check((await PushDevice.countDocuments({ token: helper.device })) === 0, "Uninstalled app is forgotten");
     pushMode = "ok";
 
+    // Longer list for the filters in the app
+    const sample = await Notification.findOne({ user: helper.id }).lean();
+    await Notification.insertMany(Array.from({ length: 210 }, () => ({ user: sample.user, careCircle: sample.careCircle, type: "TASK_ASSIGNED" })));
+    const size = async (query) => (await must("GET", `/notifications${query}`, helper.token)).data.notifications.length;
+    const sizes = [await size(""), await size("?limit=120"), await size("?limit=9999"), await size("?limit=-3"), await size("?limit=abc")];
+    check(sizes.join() === "50,120,200,50,50", "List length: 50 normally, up to 200 when asked", sizes);
+
     // Removed member
     const count = (await list(family)).notifications.length;
     const memberId = await memberIdOf(family);

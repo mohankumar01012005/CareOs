@@ -4,6 +4,7 @@ const CareCircleMember = require("../models/CareCircleMember");
 const { MEMBERSHIP_STATUS } = require("../constants/roles");
 
 const LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 200;
 
 /** Only circles the user still belongs to, so a removed member stops seeing that family's news. */
 const visibleTo = async (userId) => ({
@@ -22,13 +23,15 @@ const visibleTo = async (userId) => ({
  */
 const ORIGINAL_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED"];
 
-/** GET /api/notifications?all=1 */
+/** GET /api/notifications?all=1&limit=200. Without a usable limit: the newest 50. */
 const getNotifications = async (req, res, next) => {
   try {
     const filter = await visibleTo(req.userId);
     if (req.query.all !== "1") filter.type = { $in: ORIGINAL_TYPES };
+    const asked = Number.parseInt(req.query.limit, 10);
+    const limit = asked > 0 ? Math.min(asked, MAX_LIST_LIMIT) : LIST_LIMIT;
     const [notifications, unreadCount] = await Promise.all([
-      Notification.find(filter).sort({ createdAt: -1 }).limit(LIST_LIMIT),
+      Notification.find(filter).sort({ createdAt: -1 }).limit(limit),
       Notification.countDocuments({ ...filter, readAt: null }),
     ]);
     res.json({ success: true, data: { notifications, unreadCount } });

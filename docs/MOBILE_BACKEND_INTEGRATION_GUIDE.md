@@ -382,7 +382,7 @@ All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (t
 
 | Method | URL Path | Request Body | Success Response |
 |---|---|---|---|
-| `GET` | `/api/notifications` | Query: `?all=1` also returns types added after the first four (`DOSE_MISSED`); only for clients that ignore types they do not know | `{ success: true, data: { notifications: [{ id, type, careCircle, data, readAt, createdAt }], unreadCount } }` (newest 50) |
+| `GET` | `/api/notifications` | Query: `?all=1` also returns types added after the first four (`DOSE_MISSED`); only for clients that ignore types they do not know | `{ success: true, data: { notifications: [{ id, type, careCircle, data, readAt, createdAt }], unreadCount } }` (newest 50; `&limit=` 1–200 for more) |
 | `PATCH` | `/api/notifications/read` | `{ ids? }` (no ids = all) | `{ success: true, data: { updated } }` |
 | `POST` | `/api/notifications/devices` | `{ token, language: "en" \| "hi" }` (Expo push token; call on every app start) | `{ success: true }` |
 | `DELETE` | `/api/notifications/devices` | `{ token }` (on log out) | `{ success: true }` |
