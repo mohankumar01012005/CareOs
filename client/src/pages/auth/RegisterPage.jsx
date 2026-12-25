@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
+import { GoogleButton } from '../../components/auth/GoogleButton';
 import { TermsConsent, TERMS_REQUIRED, TERMS_VERSION } from './components/TermsConsent';
 
 export function RegisterPage() {
@@ -203,6 +204,8 @@ export function RegisterPage() {
           </Button>
         </div>
       </form>
+
+      <GoogleButton className="mt-4" />
 
       <div className="mt-6 pt-6 border-t border-outline-variant/30 text-center space-y-3">
         <p className="text-xs text-on-surface-variant">

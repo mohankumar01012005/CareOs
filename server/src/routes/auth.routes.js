@@ -5,6 +5,7 @@ const router = express.Router();
 const authController = require("../controllers/auth.controller");
 const accountController = require("../controllers/account.controller");
 const phoneAuth = require("../controllers/phoneAuth.controller");
+const googleAuth = require("../controllers/googleAuth.controller");
 const weeklyEmail = require("../controllers/weeklyEmail.controller");
 const profilePhoto = require("../controllers/profilePhoto.controller");
 const { authenticate } = require("../middleware/auth.middleware");
@@ -21,6 +22,9 @@ const {
   phoneValidationRules,
   phoneCodeValidationRules,
   phoneRegisterValidationRules,
+  googleTicketRules,
+  googleRegisterValidationRules,
+  googleLinkValidationRules,
 } = require("../validators/auth.validator");
 
 /**
@@ -132,5 +136,12 @@ router.post("/phone/verify", phoneCodeValidationRules, validate, phoneAuth.verif
 router.post("/phone/register", phoneRegisterValidationRules, validate, phoneAuth.registerWithPhone);
 router.post("/phone/link", authenticate, phoneCodeValidationRules, validate, phoneAuth.linkPhone);
 router.delete("/phone/link", authenticate, phoneAuth.unlinkPhone);
+
+// Log in with Google (see googleAuth.controller.js)
+router.post("/google/start", googleAuth.startGoogle);
+router.get("/google/callback", googleAuth.googleCallback);
+router.post("/google/exchange", googleTicketRules, validate, googleAuth.exchangeGoogle);
+router.post("/google/register", googleRegisterValidationRules, validate, googleAuth.registerWithGoogle);
+router.post("/google/link", googleLinkValidationRules, validate, googleAuth.linkGoogle);
 
 module.exports = router;

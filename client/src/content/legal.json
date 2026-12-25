@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-20",
+  "version": "2026-12-25",
   "en": {
     "title": "Terms & Privacy",
     "tabTerms": "Terms",
@@ -55,7 +55,7 @@
       "intro": "What we save, who can see it, and what you can do about it.",
       "collect": {
         "title": "What we save",
-        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, and the papers you upload. If you press SOS, also where your phone is at that moment; it is deleted after 30 days."
+        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, and the papers you upload. If you press SOS, also where your phone is at that moment; it is deleted after 30 days. If you log in with Google, Google gives us your name and email."
       },
       "why": {
         "title": "Why we save it",
@@ -96,7 +96,7 @@
     }
   },
   "hi": {
-    "title": "नियम और गोपनीयता",
+    "title": "नियम और गोपनीयता / Terms & Privacy",
     "tabTerms": "नियम",
     "tabPrivacy": "गोपनीयता",
     "updated": "आख़िरी बदलाव: {{date}}",
@@ -150,7 +150,7 @@
       "intro": "हम क्या सेव करते हैं, उसे कौन देख सकता है, और आप क्या कर सकते हैं।",
       "collect": {
         "title": "हम क्या सेव करते हैं",
-        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, और आपके डाले हुए कागज़ात। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है।"
+        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, और आपके डाले हुए कागज़ात। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है। अगर आप Google से लॉग इन करते हैं, तो Google हमें आपका नाम और ईमेल देता है।"
       },
       "why": {
         "title": "हम इसे क्यों सेव करते हैं",

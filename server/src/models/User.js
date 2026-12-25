@@ -46,6 +46,10 @@ const userSchema = new mongoose.Schema(
     loginPhone: {
       type: String,
     },
+    // Google's fixed number for this person, once they logged in with Google. Never shown.
+    googleId: {
+      type: String,
+    },
     // Text me (on loginPhone) when a medicine stays unmarked. Off until the person turns it on.
     smsReminders: {
       type: Boolean,
@@ -56,7 +60,7 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    // False = made with a phone number, so nobody knows a password.
+    // False = made with a phone number or Google, so nobody knows a password.
     hasPassword: {
       type: Boolean,
       default: true,
@@ -107,6 +111,8 @@ const userSchema = new mongoose.Schema(
         if (ret.email?.endsWith(PLACEHOLDER_DOMAIN)) ret.email = null;
         delete ret._id;
         delete ret.__v;
+        ret.googleLogin = Boolean(ret.googleId);
+        delete ret.googleId;
         delete ret.passwordHash;
         delete ret.passwordChangedAt;
         return ret;
@@ -116,6 +122,8 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ loginPhone: 1 }, { unique: true, partialFilterExpression: { loginPhone: { $type: "string" } } });
+
+userSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: "string" } } });
 
 userSchema.statics.placeholderEmail = (id) => `${id}${PLACEHOLDER_DOMAIN}`;
 

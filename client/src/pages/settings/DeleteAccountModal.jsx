@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { authApi } from '../../api/auth.api';
+import { GoogleButton } from '../../components/auth/GoogleButton';
 import { PhoneCodeForm } from '../../components/auth/PhoneCodeForm';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 
-/** Password (or an SMS code for an account without one) to confirm. Main caretakers of a shared family are asked to hand it over first. */
+/** Password (or an SMS code or Google for an account without one) to confirm. Main caretakers of a shared family are asked to hand it over first. */
 export function DeleteAccountModal({ user, onClose, onDeleted }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -71,7 +72,12 @@ export function DeleteAccountModal({ user, onClose, onDeleted }) {
           <li>If you are the only person in a family, the patient and all records are deleted.</li>
           <li>You are signed out on every phone and computer.</li>
         </ul>
-        {user.hasPassword === false ? (
+        {user.hasPassword === false && !user.loginPhone ? (
+          <>
+            <p className="text-sm">To be sure it is you, please sign in with Google again.</p>
+            <GoogleButton always purpose="delete" />
+          </>
+        ) : user.hasPassword === false ? (
           <PhoneCodeForm
             phone={user.loginPhone}
             fixed

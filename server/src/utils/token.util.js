@@ -91,7 +91,18 @@ const verifyPhoneSignupToken = (token) => {
   return decoded.phone;
 };
 
+/** Travels through Google and back: where to return to, and which phone started. */
+const generateGoogleState = (data) => jwt.sign({ ...data, type: "google-state" }, JWT_ACCESS_SECRET, { expiresIn: "15m" });
+
+const verifyGoogleState = (token) => {
+  const decoded = jwt.verify(token, JWT_ACCESS_SECRET);
+  if (decoded.type !== "google-state") throw new Error("Wrong token type");
+  return decoded;
+};
+
 module.exports = {
+  generateGoogleState,
+  verifyGoogleState,
   hashPhoneCode,
   generatePhoneSignupToken,
   verifyPhoneSignupToken,

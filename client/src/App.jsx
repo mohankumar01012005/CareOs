@@ -13,6 +13,7 @@ import { CircleRequiredRoute } from './routes/CircleRequiredRoute';
 // Pages
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { GoogleLoginPage } from './pages/auth/GoogleLoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage';
 import { CreateCirclePage } from './pages/onboarding/CreateCirclePage';
@@ -62,6 +63,7 @@ export default function App() {
             </GuestRoute>
           }
         />
+        <Route path="/google-login" element={<GoogleLoginPage />} />
         <Route path="/invite" element={<AcceptInvitationPage />} />
         <Route path="/invite/:token" element={<AcceptInvitationPage />} />
       </Route>

@@ -149,13 +149,40 @@ const phoneRegisterValidationRules = [
     .withMessage("Name must be between 2 and 100 characters"),
 ];
 
-// An account without a password confirms with a code sent to its phone.
+const googleTicketRules = [
+  body("ticket").isString().withMessage("Please log in with Google again"),
+  body("secret").isString().withMessage("Please log in with Google again"),
+];
+
+const googleRegisterValidationRules = [
+  ...googleTicketRules,
+  termsVersionRule(),
+  body("name")
+    .isString()
+    .withMessage("Name is required")
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage("Name must be between 2 and 100 characters"),
+];
+
+const googleLinkValidationRules = [
+  ...googleTicketRules,
+  body("password").isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
+];
+
+// An account without a password confirms with a code sent to its phone, or by logging in at Google again.
 const deleteAccountValidationRules = [
   codeRule(body("code").if(body("code").exists())),
-  body("password").if(body("code").not().exists()).isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
+  body("googleTicket").optional().isString().withMessage("Please log in with Google again"),
+  body("googleSecret").if(body("googleTicket").exists()).isString().withMessage("Please log in with Google again"),
+  body("password").if(body("code").not().exists()).if(body("googleTicket").not().exists()).isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
 ];
 
 module.exports = {
+  googleTicketRules,
+  googleRegisterValidationRules,
+  googleLinkValidationRules,
   indianMobileRule,
   phoneValidationRules,
   phoneCodeValidationRules,

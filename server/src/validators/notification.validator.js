@@ -1,4 +1,5 @@
 const { body } = require("express-validator");
+const { LANGUAGES } = require("../models/PushDevice");
 
 const tokenRule = () =>
   body("token")
@@ -13,7 +14,7 @@ const markReadRules = [
 
 const registerDeviceRules = [
   tokenRule(),
-  body("language").isIn(["en", "hi"]).withMessage("language must be en or hi"),
+  body("language").isIn(LANGUAGES).withMessage(`language must be one of: ${LANGUAGES.join(", ")}`),
 ];
 
 const removeDeviceRules = [tokenRule()];

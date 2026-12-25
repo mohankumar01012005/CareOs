@@ -75,6 +75,96 @@ const PUSH_TEXT = {
         })[d.answer],
     ],
   },
+  te: {
+    TASK_ASSIGNED: ["మీకు కొత్త పని", (d) => `${d.actorName} మీకు ${d.patientName} కోసం ఒక పని ఇచ్చారు.`],
+    NOTE_URGENT: ["అత్యవసర నోట్", (d) => `${d.actorName} ${d.patientName} గురించి అత్యవసర నోట్ రాశారు.`],
+    VITAL_ABNORMAL: ["రీడింగ్‌ను గమనించండి", (d) => `దయచేసి ${d.patientName} కొత్త రీడింగ్ చూడండి.`],
+    MEMBER_JOINED: ["కుటుంబంలో కొత్త సభ్యులు", (d) => `${d.actorName} ${d.patientName} కుటుంబ గ్రూప్‌లో చేరారు.`],
+    SOS: ["🆘 SOS: సహాయం కావాలి", (d) => `${d.actorName} కు ఇప్పుడే సహాయం కావాలి (${d.patientName} కుటుంబం). CareOS తెరవండి లేదా కాల్ చేయండి.`],
+    SOS_OVER: ["SOS ముగిసింది", (d) => `${d.patientName} కుటుంబంలోని SOS ముగిసిందని ${d.actorName} చెప్పారు.`],
+    DOSE_MISSED: ["మందు ఇచ్చినట్టు గుర్తించలేదు", (d) => `${d.patientName} ${formatClock(d.time)} మందు ఇచ్చినట్టు ఇంకా గుర్తించలేదు. దయచేసి చూడండి.`],
+    STOCK_LOW: ["మందులు అయిపోతున్నాయి", (d) => `${d.patientName} మందులు కొన్ని త్వరలో కొనాలి. జాబితా కోసం CareOS తెరవండి.`],
+    VISIT_SOON: [
+      "డాక్టర్ విజిట్",
+      (d) => `${d.patientName} కు ${d.when === "TODAY" ? "ఈరోజు" : "రేపు"}${d.time ? ` ${formatClock(d.time)}కు` : ""} డాక్టర్ విజిట్ ఉంది. ఏమి తీసుకెళ్ళాలో చూడండి.`,
+    ],
+    VISIT_REQUEST: [
+      "విజిట్ అభ్యర్థన",
+      (d) =>
+        d.answer === "CANCELLED"
+          ? `${d.actorName} ${d.patientName} ${visitAt(d, "te")} విజిట్‌ను రద్దు చేశారు.`
+          : `${d.actorName} ${d.patientName} కోసం ${visitAt(d, "te")} విజిట్ అడిగారు. ఒప్పుకోండి, సమయం మార్చండి లేదా రద్దు చేయండి.`,
+    ],
+    VISIT_REPLY: [
+      "డాక్టర్ జవాబు",
+      (d) =>
+        ({
+          ACCEPTED: `${d.actorName} ${d.patientName} ${visitAt(d, "te")} విజిట్‌కు ఒప్పుకున్నారు.`,
+          RESCHEDULED: `${d.actorName} ${d.patientName} విజిట్‌ను ${visitAt(d, "te")}కు మార్చారు. కారణం CareOS లో చూడండి.`,
+          CANCELLED: `${d.actorName} ${d.patientName} ${visitAt(d, "te")} విజిట్‌ను రద్దు చేశారు. కారణం CareOS లో చూడండి.`,
+        })[d.answer],
+    ],
+  },
+  ta: {
+    TASK_ASSIGNED: ["உங்களுக்குப் புதிய வேலை", (d) => `${d.actorName} உங்களுக்கு ${d.patientName} க்காக ஒரு வேலை கொடுத்தார்.`],
+    NOTE_URGENT: ["அவசரக் குறிப்பு", (d) => `${d.actorName} ${d.patientName} பற்றி அவசரக் குறிப்பு எழுதினார்.`],
+    VITAL_ABNORMAL: ["அளவைக் கவனிக்கவும்", (d) => `${d.patientName} இன் புதிய அளவைப் பார்க்கவும்.`],
+    MEMBER_JOINED: ["குடும்பத்தில் புதிய உறுப்பினர்", (d) => `${d.actorName} ${d.patientName} குடும்பக் குழுவில் சேர்ந்தார்.`],
+    SOS: ["🆘 SOS: உதவி வேண்டும்", (d) => `${d.actorName} க்கு இப்போதே உதவி வேண்டும் (${d.patientName} குடும்பம்). CareOS திறக்கவும் அல்லது அழைக்கவும்.`],
+    SOS_OVER: ["SOS முடிந்தது", (d) => `${d.patientName} குடும்பத்தின் SOS முடிந்தது என்று ${d.actorName} குறித்தார்.`],
+    DOSE_MISSED: ["மருந்து கொடுத்ததாகக் குறிக்கப்படவில்லை", (d) => `${d.patientName} இன் ${formatClock(d.time)} மருந்து கொடுத்ததாக இன்னும் குறிக்கப்படவில்லை. பார்க்கவும்.`],
+    STOCK_LOW: ["மருந்து தீர்ந்துகொண்டிருக்கிறது", (d) => `${d.patientName} இன் சில மருந்துகளை விரைவில் வாங்க வேண்டும். பட்டியலுக்கு CareOS திறக்கவும்.`],
+    VISIT_SOON: [
+      "டாக்டர் சந்திப்பு",
+      (d) => `${d.patientName} க்கு ${d.when === "TODAY" ? "இன்று" : "நாளை"}${d.time ? ` ${formatClock(d.time)} மணிக்கு` : ""} டாக்டர் சந்திப்பு உள்ளது. எதை எடுத்துச் செல்வது என்று பார்க்கவும்.`,
+    ],
+    VISIT_REQUEST: [
+      "சந்திப்புக் கோரிக்கை",
+      (d) =>
+        d.answer === "CANCELLED"
+          ? `${d.actorName} ${d.patientName} இன் ${visitAt(d, "ta")} சந்திப்பை ரத்து செய்தார்.`
+          : `${d.actorName} ${d.patientName} க்காக ${visitAt(d, "ta")} சந்திப்பு கேட்டுள்ளார். ஏற்கவும், நேரத்தை மாற்றவும் அல்லது ரத்து செய்யவும்.`,
+    ],
+    VISIT_REPLY: [
+      "டாக்டரின் பதில்",
+      (d) =>
+        ({
+          ACCEPTED: `${d.actorName} ${d.patientName} இன் ${visitAt(d, "ta")} சந்திப்பை ஏற்றார்.`,
+          RESCHEDULED: `${d.actorName} ${d.patientName} இன் சந்திப்பை ${visitAt(d, "ta")} க்கு மாற்றினார். காரணத்தை CareOS இல் பார்க்கவும்.`,
+          CANCELLED: `${d.actorName} ${d.patientName} இன் ${visitAt(d, "ta")} சந்திப்பை ரத்து செய்தார். காரணத்தை CareOS இல் பார்க்கவும்.`,
+        })[d.answer],
+    ],
+  },
+  kn: {
+    TASK_ASSIGNED: ["ನಿಮಗೆ ಹೊಸ ಕೆಲಸ", (d) => `${d.actorName} ನಿಮಗೆ ${d.patientName} ಗಾಗಿ ಒಂದು ಕೆಲಸ ಕೊಟ್ಟಿದ್ದಾರೆ.`],
+    NOTE_URGENT: ["ತುರ್ತು ಟಿಪ್ಪಣಿ", (d) => `${d.actorName} ${d.patientName} ಬಗ್ಗೆ ತುರ್ತು ಟಿಪ್ಪಣಿ ಬರೆದಿದ್ದಾರೆ.`],
+    VITAL_ABNORMAL: ["ರೀಡಿಂಗ್ ಗಮನಿಸಿ", (d) => `ದಯವಿಟ್ಟು ${d.patientName} ಅವರ ಹೊಸ ರೀಡಿಂಗ್ ನೋಡಿ.`],
+    MEMBER_JOINED: ["ಕುಟುಂಬದಲ್ಲಿ ಹೊಸ ಸದಸ್ಯರು", (d) => `${d.actorName} ${d.patientName} ಕುಟುಂಬ ಗುಂಪಿಗೆ ಸೇರಿದ್ದಾರೆ.`],
+    SOS: ["🆘 SOS: ಸಹಾಯ ಬೇಕು", (d) => `${d.actorName} ಗೆ ಈಗಲೇ ಸಹಾಯ ಬೇಕು (${d.patientName} ಕುಟುಂಬ). CareOS ತೆರೆಯಿರಿ ಅಥವಾ ಕರೆ ಮಾಡಿ.`],
+    SOS_OVER: ["SOS ಮುಗಿದಿದೆ", (d) => `${d.patientName} ಕುಟುಂಬದ SOS ಮುಗಿದಿದೆ ಎಂದು ${d.actorName} ತಿಳಿಸಿದ್ದಾರೆ.`],
+    DOSE_MISSED: ["ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಗುರುತಿಸಿಲ್ಲ", (d) => `${d.patientName} ಅವರ ${formatClock(d.time)} ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಇನ್ನೂ ಗುರುತಿಸಿಲ್ಲ. ದಯವಿಟ್ಟು ನೋಡಿ.`],
+    STOCK_LOW: ["ಔಷಧಿ ಮುಗಿಯುತ್ತಿದೆ", (d) => `${d.patientName} ಅವರ ಕೆಲವು ಔಷಧಿಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಖರೀದಿಸಬೇಕು. ಪಟ್ಟಿಗಾಗಿ CareOS ತೆರೆಯಿರಿ.`],
+    VISIT_SOON: [
+      "ಡಾಕ್ಟರ್ ಭೇಟಿ",
+      (d) => `${d.patientName} ಅವರಿಗೆ ${d.when === "TODAY" ? "ಇಂದು" : "ನಾಳೆ"}${d.time ? ` ${formatClock(d.time)} ಕ್ಕೆ` : ""} ಡಾಕ್ಟರ್ ಭೇಟಿ ಇದೆ. ಏನು ತೆಗೆದುಕೊಂಡು ಹೋಗಬೇಕು ಎಂದು ನೋಡಿ.`,
+    ],
+    VISIT_REQUEST: [
+      "ಭೇಟಿ ವಿನಂತಿ",
+      (d) =>
+        d.answer === "CANCELLED"
+          ? `${d.actorName} ${d.patientName} ಅವರ ${visitAt(d, "kn")} ಭೇಟಿಯನ್ನು ರದ್ದುಮಾಡಿದ್ದಾರೆ.`
+          : `${d.actorName} ${d.patientName} ಗಾಗಿ ${visitAt(d, "kn")} ಭೇಟಿ ಕೇಳಿದ್ದಾರೆ. ಒಪ್ಪಿಕೊಳ್ಳಿ, ಸಮಯ ಬದಲಾಯಿಸಿ ಅಥವಾ ರದ್ದುಮಾಡಿ.`,
+    ],
+    VISIT_REPLY: [
+      "ಡಾಕ್ಟರ್ ಉತ್ತರ",
+      (d) =>
+        ({
+          ACCEPTED: `${d.actorName} ${d.patientName} ಅವರ ${visitAt(d, "kn")} ಭೇಟಿಗೆ ಒಪ್ಪಿದ್ದಾರೆ.`,
+          RESCHEDULED: `${d.actorName} ${d.patientName} ಅವರ ಭೇಟಿಯನ್ನು ${visitAt(d, "kn")} ಕ್ಕೆ ಬದಲಾಯಿಸಿದ್ದಾರೆ. ಕಾರಣವನ್ನು CareOS ನಲ್ಲಿ ನೋಡಿ.`,
+          CANCELLED: `${d.actorName} ${d.patientName} ಅವರ ${visitAt(d, "kn")} ಭೇಟಿಯನ್ನು ರದ್ದುಮಾಡಿದ್ದಾರೆ. ಕಾರಣವನ್ನು CareOS ನಲ್ಲಿ ನೋಡಿ.`,
+        })[d.answer],
+    ],
+  },
 };
 
 /** "24 Dec, 10:30 AM" — never the reason or the note: a push can be read on a locked phone. */
@@ -263,6 +353,7 @@ const notifyCaretakers = async (event) => {
 };
 
 module.exports = {
+  PUSH_TEXT,
   medicineLabel,
   notifyDoseMissed,
   notifyLowStock,

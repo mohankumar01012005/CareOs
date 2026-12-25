@@ -351,7 +351,7 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 
 | Method | Path | Auth | Body | Success | Errors |
 |---|---|---|---|---|---|
-| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, smsReminders, weeklyEmail }`. Hide phone login when false, or when an older server answers 404 | – |
+| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, googleLogin, smsReminders, weeklyEmail }`. Hide phone login when false, or when an older server answers 404 | – |
 | `POST` | `/api/auth/phone/send-code` | Public | `{ phone }` | `data: { expiresInMinutes, resendAfterSeconds }`. 6 digits, 10 min; max 1 per minute and 6 per day per number, `SMS_DAILY_LIMIT` for the server | 400, 429 (`PHONE_CODE_LIMIT`), 503 (`SMS_NOT_CONFIGURED`, `SMS_SEND_FAILED`) |
 | `POST` | `/api/auth/phone/verify` | Public | `{ phone, code }` | Known number: `data: { user, tokens }`. New number: `data: { isNew: true, signupToken, hasEmailAccount }` | 400 (`PHONE_CODE_INVALID`; 5 tries per code), 403 |
 | `POST` | `/api/auth/phone/register` | Public | `{ signupToken, name, termsVersion? }` (token works 30 min) | 201 `data: { user, tokens }` | 400, 401 (`PHONE_SIGNUP_EXPIRED`) |
@@ -359,6 +359,19 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 | `DELETE` | `/api/auth/phone/link` | Bearer | – | `data: { user }` | 409 (`ONLY_LOGIN_METHOD`) |
 
 `user.loginPhone` is the verified login number (`user.phone` is only contact information). Accounts made with a phone have `email: null` and `hasPassword: false`; they delete their account with `{ code }` instead of `{ password }`.
+
+#### Google login
+
+Off until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` are set. The phone calls `start`, keeps `secret`, and opens `url` in the browser. Google returns to the server, which opens `returnTo?ticket=…` (or `?error=cancelled|failed`). The phone then calls `exchange`. Ticket + secret work for 15 minutes.
+
+| Method | Path | Auth | Body | Success | Errors |
+|---|---|---|---|---|---|
+| `POST` | `/api/auth/google/start` | Public | `{ returnTo }`: `careosmobile://google-login`, `<website>/google-login`, or an Expo Go link on a server that is not production | `data: { url, secret }` | 400 (`GOOGLE_RETURN_NOT_ALLOWED`), 503 (`GOOGLE_NOT_CONFIGURED`) |
+| `POST` | `/api/auth/google/exchange` | Public | `{ ticket, secret }` | `data: { user, tokens }`, or `{ next: "register", name, email }`, or `{ next: "link", email }` | 400 (`GOOGLE_LOGIN_EXPIRED`), 403, 409 (`GOOGLE_EMAIL_IN_USE`) |
+| `POST` | `/api/auth/google/register` | Public | `{ ticket, secret, name, termsVersion? }` | 201 `data: { user, tokens }` | 400 |
+| `POST` | `/api/auth/google/link` | Public | `{ ticket, secret, password }`: the email already has an account with this password | `data: { user, tokens }` | 400 (`PASSWORD_INCORRECT`, 5 tries) |
+
+`user.googleLogin` is true once connected. Accounts made with Google have `hasPassword: false` (forgot password sets one); they delete their account with `{ googleTicket, googleSecret }` from a new Google login (400 `GOOGLE_ACCOUNT_WRONG` for another Google account).
 
 ### 4.2.1 Notifications (`/api/notifications`)
 All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`), `STOCK_LOW` (a medicine is finishing or finished) and `VISIT_SOON` (doctor visit today or tomorrow; `data.visitId`, `data.date`, `data.time`, `data.when` `TODAY` / `TOMORROW`). The person who did the action is never notified.

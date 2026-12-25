@@ -27,7 +27,9 @@ const PasswordReset = require("../models/PasswordReset");
 const PhoneCode = require("../models/PhoneCode");
 const CircleChange = require("../models/CircleChange");
 const { bumpChange } = require("../utils/changes.util");
+const GoogleTicket = require("../models/GoogleTicket");
 const { takePhoneCode } = require("./phoneAuth.controller");
+const { sha256 } = require("../utils/google.util");
 const { CAREOS_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 const { deleteFileFromS3, S3_DOCUMENT_BUCKET } = require("../utils/s3.util");
 
@@ -103,7 +105,8 @@ const deleteCircleWithData = async (circle) => {
 
 /**
  * Delete my account.
- * DELETE /api/auth/me  Body: { password }, or { code } (SMS code) for an account without a password
+ * DELETE /api/auth/me  Body: { password }, or for an account without a password { code } (SMS code)
+ *   or { googleTicket, googleSecret } (just logged in at Google again)
  *
  * - Main caretaker of a family that still has other members: refused (HAND_OVER_FIRST) until they
  *   make someone else main caretaker, so the family keeps its records.
@@ -115,7 +118,21 @@ const deleteCircleWithData = async (circle) => {
 const deleteAccount = async (req, res, next) => {
   try {
     const user = await User.findById(req.userId).select("+passwordHash");
-    if (!user.hasPassword) {
+    if (!user.hasPassword && req.body.googleTicket) {
+      const proof = user.googleId && await GoogleTicket.exists({
+        ticketHash: sha256(req.body.googleTicket),
+        secretHash: sha256(req.body.googleSecret),
+        googleId: user.googleId,
+        expiresAt: { $gt: new Date() },
+      });
+      if (!proof) {
+        return res.status(400).json({
+          success: false,
+          message: "Please choose the Google account you use for CareOS.",
+          code: "GOOGLE_ACCOUNT_WRONG",
+        });
+      }
+    } else if (!user.hasPassword) {
       // Check who still needs a hand-over before using up the code.
       req.needsCode = true;
     } else if (!(await bcrypt.compare(String(req.body.password || ""), user.passwordHash))) {
@@ -162,7 +179,7 @@ const deleteAccount = async (req, res, next) => {
       });
     }
 
-    if (req.needsCode && !(await takePhoneCode(user.loginPhone, String(req.body.code || "")))) {
+    if (req.needsCode && !(user.loginPhone && await takePhoneCode(user.loginPhone, String(req.body.code || "")))) {
       return res.status(400).json({
         success: false,
         message: "This code is wrong or has expired. Please ask for a new code.",
@@ -201,6 +218,7 @@ const deleteAccount = async (req, res, next) => {
       Notification.deleteMany({ user: user._id }),
       SosAlert.deleteMany({ sentBy: user._id }), // has my location
       ReminderSms.deleteMany({ user: user._id }),
+      user.googleId && GoogleTicket.deleteMany({ googleId: user.googleId }),
       user.loginPhone && PhoneCode.deleteOne({ phone: user.loginPhone }),
     ]);
 
@@ -209,6 +227,7 @@ const deleteAccount = async (req, res, next) => {
     user.email = `deleted-${user._id}@deleted.invalid`;
     user.phone = null;
     user.loginPhone = undefined;
+    user.googleId = undefined;
     user.smsReminders = false;
     user.weeklyEmail = false;
     user.profilePhoto = null;

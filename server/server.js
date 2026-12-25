@@ -67,7 +67,16 @@ if (require.main === module) {
     .then(() => {
       console.log("MongoDB connected successfully.");
 
-      app.listen(PORT, () => {
+      app.listen(PORT, (error) => {
+        // Express also calls this when the port could not be opened.
+        if (error) {
+          console.error(
+            error.code === "EADDRINUSE"
+              ? `NOT STARTED: port ${PORT} is already in use. Stop the other server (Ctrl+C in its terminal), then start this one again.`
+              : `NOT STARTED: ${error.message}`
+          );
+          process.exit(1);
+        }
         console.log(`CareOS Backend Server running on port ${PORT}`);
       });
     })
