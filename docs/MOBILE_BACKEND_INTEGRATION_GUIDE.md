@@ -532,17 +532,17 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 | Method | Path | Body / query | Result |
 |---|---|---|---|
 | `GET` | `/` | – | `data: { chats, unreadCount }`. `chats[]`: `with, name, profilePhoto, role, active, lastMessage, unread`; `all` first (`name: null`), then people, newest chat first. Somebody who left stays with `active: false` when there are messages |
-| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, file { kind, name, mimeType, size, durationSeconds } or null, sender { id, name }, createdAt`, and on my own messages `status`: `SENT`, `DELIVERED` (their app has loaded it), `SEEN`. In the group: true for everybody who was a member when it was written |
+| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, file { kind, name, mimeType, size, durationSeconds, hasPreview } or null, sender { id, name }, createdAt`, and on my own messages `status`: `SENT`, `DELIVERED` (their app has loaded it), `SEEN`. In the group: true for everybody who was a member when it was written |
 | `POST` | `/:with/messages` | `{ text (1–2000), id? }`, or `{ id, file: true }` after an upload | 201 `data: { message }`; 200 when this `id` is already saved. 404 `MEMBER_NOT_FOUND` for somebody who is not an active member |
 | `POST` | `/:with/read` | `{ lastId }` | Everything up to this message is read. Changes the `chat` number in 4.9.2 only when the mark moved, so the writer's ticks change |
 
 **Files** (`kind`: `PHOTO` jpg/png ≤ 10 MB, `VIDEO` mp4/m4v/3gp/mov/webm ≤ 50 MB, `DOCUMENT` pdf/doc/docx/xls/xlsx/txt ≤ 20 MB, `VOICE` m4a ≤ 10 MB) do not go through the API, because Vercel takes only 4.5 MB:
 
-1. `POST /:with/files` `{ id, kind, name, size, durationSeconds? }` → `data: { uploadUrl, headers }`. `uploadUrl: null`: already there, go to step 3. 400 `UNSUPPORTED_FILE_TYPE`, 413 `FILE_TOO_LARGE`.
+1. `POST /:with/files` `{ id, kind, name, size, durationSeconds?, preview? }` (`preview`: small JPEG from a video as base64, at most 200,000 characters) → `data: { uploadUrl, headers }`. `uploadUrl: null`: already there, go to step 3. 400 `UNSUPPORTED_FILE_TYPE`, 413 `FILE_TOO_LARGE`.
 2. `PUT uploadUrl` with exactly these `headers` and the file as the body (15 minutes; other size or type: 403 from S3).
 3. `POST /:with/messages` `{ id, file: true }`. The server checks size and content. 409 `FILE_NOT_UPLOADED`: start again at 1. 400 `CORRUPTED_OR_DISGUISED_FILE`.
 
-`GET /:with/files/:messageId` → `data: { url, expiresAt }` (15 minutes). Every step can be repeated with the same `id`. Uploads that never become a message are deleted after 2 days (`src/jobs/chatUploads.js`, daily schedule).
+`GET /:with/files/:messageId` → `data: { url, expiresAt }` (15 minutes); with `?preview=1` the small picture of a video (`file.hasPreview`). Every step can be repeated with the same `id`. Uploads that never become a message are deleted after 2 days (`src/jobs/chatUploads.js`, daily schedule).
 
 - `GET /` also marks new messages as delivered to this person.
 - Messages to everyone are shown from the time the person joined (again) onwards.

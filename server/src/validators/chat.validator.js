@@ -35,10 +35,15 @@ const startUploadRules = [
   body("kind").isIn(["PHOTO", "VIDEO", "DOCUMENT", "VOICE"]).withMessage("kind must be PHOTO, VIDEO, DOCUMENT or VOICE"),
   body("name").isString().bail().trim().isLength({ min: 1, max: 300 }).withMessage("The file needs a name"),
   body("size").isInt({ min: 1 }).withMessage("The file is empty").toInt(),
+  body("preview").optional({ nullable: true }).isString().bail().isLength({ max: 200000 }).withMessage("The picture of the video is too big"),
   body("durationSeconds").optional({ nullable: true }).isFloat({ min: 0, max: 36000 }).withMessage("durationSeconds must be a number").toFloat(),
 ];
 
-const fileLinkRules = [...chatWithRules, param("messageId").isMongoId().withMessage("messageId must be the id of a message")];
+const fileLinkRules = [
+  ...chatWithRules,
+  param("messageId").isMongoId().withMessage("messageId must be the id of a message"),
+  query("preview").optional().isIn(["1"]).withMessage("preview must be 1"),
+];
 
 const markReadRules = [
   ...chatWithRules,

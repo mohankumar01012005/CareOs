@@ -22,6 +22,7 @@ const SymptomLog = require("../models/SymptomLog");
 const VitalReading = require("../models/VitalReading");
 const RefreshToken = require("../models/RefreshToken");
 const ProfilePhoto = require("../models/ProfilePhoto");
+const { deleteChatFile } = require("../jobs/chatUploads");
 const PushDevice = require("../models/PushDevice");
 const PasswordReset = require("../models/PasswordReset");
 const PhoneCode = require("../models/PhoneCode");
@@ -106,9 +107,7 @@ const deleteCircleWithData = async (circle) => {
     ChatMessage.find({ careCircle: circle._id, file: { $exists: true } }).select("file").lean(),
     ChatUpload.find({ careCircle: circle._id }).lean(),
   ]);
-  for (const file of [...sent.map((m) => m.file), ...unfinished]) {
-    await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
-  }
+  for (const file of [...sent.map((m) => m.file), ...unfinished]) await deleteChatFile(file);
   await CareDocument.deleteMany({ careCircle: circle._id });
   await Promise.all(CIRCLE_DATA_MODELS.map((Model) => Model.deleteMany({ careCircle: circle._id })));
   await CareCircleMember.deleteMany({ careCircle: circle._id });

@@ -14,6 +14,8 @@ const chatUploadSchema = new mongoose.Schema({
   durationSeconds: { type: Number, default: null },
   s3Key: { type: String, required: true },
   s3Bucket: { type: String, required: true },
+  /** A small picture from a video. */
+  previewKey: { type: String, default: null },
   createdAt: { type: Date, default: Date.now, index: true },
 });
 

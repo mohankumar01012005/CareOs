@@ -171,6 +171,16 @@ async function run() {
       const r = await sendFile(ravi, "all", kind, name, content, { durationSeconds: kind === "PHOTO" ? null : 12.5 });
       check(r.status === 201 && r.data.message.file.kind === kind, `${kind} to everyone`, r);
     }
+    const film = (await sendFile(ravi, "all", "VIDEO", "walk.mp4", mp4, { preview: jpg.toString("base64") })).data.message;
+    const plain = (await sendFile(ravi, "all", "VIDEO", "walk.mp4", mp4, { preview: pdf.toString("base64") })).data.message;
+    check(film.file.hasPreview === true && plain.file.hasPreview === false, "A video comes with a picture; what is not a picture is left out", { film, plain });
+    const picture = await call("GET", `${c}/chat/all/files/${film.id}?preview=1`, asha.token);
+    check(picture.status === 200 && mockFiles.get(picture.data.url.split("/mock-files/")[1].split("?")[0]).buffer.equals(jpg), "The others can open the picture", picture);
+    check((await call("GET", `${c}/chat/all/files/${plain.id}?preview=1`, asha.token)).status === 404 && (await call("GET", `${c}/chat/all/files/${film.id}?preview=1`, stranger.token)).status === 403, "No picture: 404; a stranger: 403");
+    check(!JSON.stringify(await messages(asha, "all")).includes("previewKey"), "Where the picture is stored is never told");
+    const unsent = newId();
+    await start(asha, "all", { id: unsent, kind: "VIDEO", name: "v.mp4", size: 9, preview: jpg.toString("base64") });
+    check([...mockFiles.keys()].some((k) => k.includes(unsent)), "The picture arrives before the video");
     takePushes();
     const twice = await sendFile(asha, doctor.id, "DOCUMENT", "Blood report.pdf", pdf, { id: docId });
     check(twice.status === 200 && twice.uploaded === false && takePushes().length === 0, "Sent again after a lost answer: no second upload, message or push", twice);
@@ -202,7 +212,7 @@ async function run() {
     const kept = mockFiles.size;
     check((await cleanChatUploads()) === 0, "New uploads are not cleaned up");
     const cleaned = await cleanChatUploads(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    check(cleaned > 0 && (await ChatUpload.countDocuments()) === 0 && mockFiles.size === kept - 1 && [...mockFiles.keys()].some((k) => k.includes(docId)), "After two days unfinished uploads are deleted, sent files stay", { cleaned, kept, now: mockFiles.size });
+    check(cleaned > 0 && (await ChatUpload.countDocuments()) === 0 && mockFiles.size === kept - 2 && ![...mockFiles.keys()].some((k) => k.includes(unsent)) && [...mockFiles.keys()].some((k) => k.includes(docId)), "After two days unfinished uploads are deleted, sent files stay", { cleaned, kept, now: mockFiles.size });
 
     // Ticks
     const tick = async (p, other, messageId) => (await messages(p, other)).messages.find((m) => m.id === messageId).status;

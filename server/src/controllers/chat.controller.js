@@ -27,7 +27,7 @@ const show = (message) => ({
   id: message._id,
   text: message.text,
   file: message.file
-    ? (({ kind, name, mimeType, size, durationSeconds }) => ({ kind, name, mimeType, size, durationSeconds }))(message.file)
+    ? (({ kind, name, mimeType, size, durationSeconds, previewKey }) => ({ kind, name, mimeType, size, durationSeconds, hasPreview: !!previewKey }))(message.file)
     : null,
   sender: { id: message.sender?._id ?? null, name: message.sender?.name ?? null },
   createdAt: message.createdAt,

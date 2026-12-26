@@ -23,6 +23,8 @@ const chatMessageSchema = new mongoose.Schema({
         durationSeconds: Number,
         s3Key: { type: String, required: true },
         s3Bucket: { type: String, required: true },
+        /** A small picture from a video, so nobody has to load the video to see what it is. */
+        previewKey: String,
       },
       { _id: false }
     ),
