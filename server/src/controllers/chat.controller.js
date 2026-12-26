@@ -1,5 +1,6 @@
 const ChatMessage = require("../models/ChatMessage");
 const ChatRead = require("../models/ChatRead");
+const ChatReceipt = require("../models/ChatReceipt");
 const CareCircleMember = require("../models/CareCircleMember");
 const User = require("../models/User");
 const { MEMBERSHIP_STATUS } = require("../constants/roles");
@@ -8,6 +9,7 @@ const { notifyChat } = require("../utils/notify.util");
 const { bumpChange } = require("../utils/changes.util");
 const ChatUpload = require("../models/ChatUpload");
 const { startUpload, takeUpload, getFileLink } = require("./chatFile.controller");
+const messageActions = require("./chatMessage.controller");
 const { EVERYONE, chatKey } = ChatMessage;
 
 /** Messages between the people of a care circle: one chat with everyone, and private ones. */
@@ -16,14 +18,15 @@ const PAGE = 30;
 /** The app shows "99+". */
 const MAX_UNREAD = 100;
 
-/** Which messages of this chat I may read. In the group: only those since I joined. */
+/** Which messages of this chat I may read. In the group: only those since I joined. Not those I deleted for myself. */
 const readable = (req, other) => ({
   careCircle: req.careCircle._id,
   chat: chatKey(req.userId, other),
+  hiddenFor: { $ne: req.userId },
   ...(other === EVERYONE && { createdAt: { $gte: req.circleMembership.joinedAt } }),
 });
 
-const show = (message) => ({
+const basics = (message) => ({
   id: message._id,
   text: message.text,
   file: message.file
@@ -31,15 +34,66 @@ const show = (message) => ({
     : null,
   sender: { id: message.sender?._id ?? null, name: message.sender?.name ?? null },
   createdAt: message.createdAt,
+  deleted: !!message.deletedAt,
 });
 
-/** Moves my mark in a chat forward, never back. True when it really moved. */
-const moveMark = async (req, chat, marks) => {
+/** The answered message; null when it is not for me, because I joined the group after it. */
+const quote = ({ replyTo, chat }, req) =>
+  replyTo?.createdAt && !(chat === EVERYONE && replyTo.createdAt < req.circleMembership.joinedAt) ? basics(replyTo) : null;
+
+const show = (message, req) => ({
+  ...basics(message),
+  replyTo: quote(message, req),
+  forwarded: !!message.forwarded,
+  pinned: !!message.pinnedAt,
+  starred: (message.starredBy ?? []).some((id) => String(id) === String(req.userId)),
+});
+
+const DETAILS = [
+  { path: "sender", select: "name" },
+  { path: "replyTo", select: "text file sender createdAt deletedAt", populate: { path: "sender", select: "name" } },
+];
+const withDetails = (query) => query.populate(DETAILS).lean();
+
+/** Moves my mark in a chat forward, never back, and keeps the time. True when it really moved. */
+const moveMark = async (req, chat, upTo, seen) => {
+  const me = { careCircle: req.careCircle._id, user: req.userId, chat };
   const save = () =>
-    ChatRead.updateOne({ careCircle: req.careCircle._id, user: req.userId, chat }, { $max: marks }, { upsert: true });
+    ChatRead.findOneAndUpdate(me, { $max: { deliveredAt: upTo, ...(seen && { readAt: upTo }) } }, { upsert: true, returnDocument: "before" }).lean();
   // Two first marks at once can both try to create the record: the second try finds it.
-  const result = await save().catch((error) => (error.code === 11000 ? save() : Promise.reject(error)));
-  return result.modifiedCount + result.upsertedCount > 0;
+  const before = await save().catch((error) => (error.code === 11000 ? save() : Promise.reject(error)));
+  const at = new Date();
+  const readTo = before?.readAt ?? null;
+  const gotTo = before?.deliveredAt > readTo ? before.deliveredAt : readTo;
+  const steps = [];
+  if (!(gotTo >= upTo)) steps.push({ ...me, seen: false, from: gotTo, upTo, at });
+  if (seen && !(readTo >= upTo)) steps.push({ ...me, seen: true, from: readTo, upTo, at });
+  if (steps.length) await ChatReceipt.insertMany(steps);
+  return steps.length > 0;
+};
+
+/** Who can have got a message of this chat, with how far they are: the others, or (`others` false) only me. */
+const readersOf = async (req, other, others = true) => {
+  const who = !others ? req.userId : other === EVERYONE ? { $ne: req.userId } : other;
+  const [marks, members] = await Promise.all([
+    ChatRead.find({ careCircle: req.careCircle._id, chat: chatKey(req.userId, other), user: who }).lean(),
+    others && other !== EVERYONE
+      ? User.find({ _id: other }).select("name profilePhoto").lean().then((users) => users.map((user) => ({ user, joinedAt: 0 })))
+      : CareCircleMember.find({ careCircle: req.careCircle._id, membershipStatus: MEMBERSHIP_STATUS.ACTIVE, user: who })
+          .select("user joinedAt")
+          .populate("user", "name profilePhoto")
+          .lean(),
+  ]);
+  const byUser = new Map(marks.map((m) => [String(m.user), m]));
+  return members
+    .filter((m) => m.user)
+    .map(({ user, joinedAt }) => ({
+      id: String(user._id),
+      name: user.name,
+      profilePhoto: user.profilePhoto ?? null,
+      joinedAt: other === EVERYONE ? joinedAt : 0,
+      mark: byUser.get(String(user._id)),
+    }));
 };
 
 /**
@@ -47,17 +101,9 @@ const moveMark = async (req, chat, marks) => {
  * In the group a tick counts only when it is true for everybody who was there when it was written.
  */
 const ticksFor = async (req, other) => {
-  const [marks, members] = await Promise.all([
-    ChatRead.find({ careCircle: req.careCircle._id, chat: chatKey(req.userId, other), user: { $ne: req.userId } }).lean(),
-    other === EVERYONE
-      ? CareCircleMember.find({ careCircle: req.careCircle._id, membershipStatus: MEMBERSHIP_STATUS.ACTIVE, user: { $ne: req.userId } })
-          .select("user joinedAt")
-          .lean()
-      : [{ user: other, joinedAt: 0 }],
-  ]);
-  const byUser = new Map(marks.map((m) => [String(m.user), m]));
+  const people = await readersOf(req, other);
   return (at) => {
-    const readers = members.filter((m) => m.joinedAt <= at).map((m) => byUser.get(String(m.user)));
+    const readers = people.filter((p) => p.joinedAt <= at).map((p) => p.mark);
     if (!readers.length) return "SENT";
     if (readers.every((m) => m?.readAt >= at)) return "SEEN";
     return readers.every((m) => m?.readAt >= at || m?.deliveredAt >= at) ? "DELIVERED" : "SENT";
@@ -96,17 +142,17 @@ const listChats = async (req, res, next) => {
         const mine = readable(req, chat.with);
         const { readAt: seen, deliveredAt } = marks.get(mine.chat) ?? {};
         const [last, unread] = await Promise.all([
-          ChatMessage.findOne(mine).sort({ createdAt: -1, _id: -1 }).populate("sender", "name").lean(),
-          ChatMessage.countDocuments({ $and: [mine, { sender: { $ne: req.userId } }, seen ? { createdAt: { $gt: seen } } : {}] }, { limit: MAX_UNREAD }),
+          withDetails(ChatMessage.findOne(mine).sort({ createdAt: -1, _id: -1 })),
+          ChatMessage.countDocuments({ $and: [mine, { sender: { $ne: req.userId }, deletedAt: null }, seen ? { createdAt: { $gt: seen } } : {}] }, { limit: MAX_UNREAD }),
         ]);
         // Now it is on this phone: the writers get their second tick.
-        const arrived = unread > 0 && !(deliveredAt >= last.createdAt) && (await moveMark(req, mine.chat, { deliveredAt: last.createdAt }));
+        const arrived = unread > 0 && !(deliveredAt >= last.createdAt) && (await moveMark(req, mine.chat, last.createdAt, false));
         return {
           arrived,
           ...chat,
           name: user?.name ?? null,
           profilePhoto: user?.profilePhoto ?? null,
-          lastMessage: last && show(last),
+          lastMessage: last && show(last, req),
           unread,
         };
       })
@@ -122,7 +168,7 @@ const listChats = async (req, res, next) => {
   }
 };
 
-/** GET /chat/:with/messages?before=<id>: newest first, 30 at a time. */
+/** GET /chat/:with/messages?before=<id>: newest first, 30 at a time. The first page also has the pinned ones. */
 const listMessages = async (req, res, next) => {
   try {
     const mine = readable(req, req.params.with);
@@ -132,20 +178,21 @@ const listMessages = async (req, res, next) => {
       if (!from) return res.json({ success: true, data: { messages: [], hasMore: false } });
       parts.push({ $or: [{ createdAt: { $lt: from.createdAt } }, { createdAt: from.createdAt, _id: { $lt: from._id } }] });
     }
-    const [found, tick] = await Promise.all([
-      ChatMessage.find({ $and: parts })
-        .sort({ createdAt: -1, _id: -1 })
-        .limit(PAGE + 1)
-        .populate("sender", "name")
-        .lean(),
+    const [found, tick, pinned] = await Promise.all([
+      withDetails(
+        ChatMessage.find({ $and: parts })
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(PAGE + 1)
+      ),
       ticksFor(req, req.params.with),
+      req.query.before ? null : withDetails(ChatMessage.find({ ...mine, pinnedAt: { $ne: null } }).sort({ pinnedAt: -1 })),
     ]);
     const messages = found.slice(0, PAGE).map((m) => ({
-      ...show(m),
+      ...show(m, req),
       // Only the writer is told whether it was seen.
-      ...(String(m.sender?._id) === String(req.userId) && { status: tick(m.createdAt) }),
+      ...(String(m.sender?._id) === String(req.userId) && !m.deletedAt && { status: tick(m.createdAt) }),
     }));
-    return res.json({ success: true, data: { messages, hasMore: found.length > PAGE } });
+    return res.json({ success: true, data: { messages, hasMore: found.length > PAGE, ...(pinned && { pinned: pinned.map((m) => show(m, req)) }) } });
   } catch (error) {
     return next(error);
   }
@@ -167,32 +214,47 @@ const findReceivers = async (req, res, next) => {
   }
 };
 
-/** POST /chat/:with/messages  Body: { text, id? } or, after its upload, { id, file: true }. The same id sent again is saved once and pushed once. */
+/** What a new message contains: my text, my uploaded file, or a copy of a message I can read ("Forward"). */
+const contentOf = async (req) => {
+  const { text, file, forward } = req.body;
+  if (!forward) return { text, file: file ? await takeUpload(req) : undefined };
+  const source = await ChatMessage.findOne({ $and: [readable(req, forward.from), { _id: forward.messageId, deletedAt: null }] }).lean();
+  if (!source) throw Object.assign(new Error("This message is not there any more."), { statusCode: 404, code: "MESSAGE_GONE" });
+  return { text: source.text, file: source.file, forwarded: true };
+};
+
+/**
+ * POST /chat/:with/messages  Body: { text, id? }, after its upload { id, file: true }, or { id?, forward: { from, messageId } };
+ * with `replyTo` (a message id) it is an answer. The same id sent again is saved once and pushed once.
+ */
 const sendMessage = async (req, res, next) => {
   try {
     const other = req.params.with;
     const me = String(req.userId);
-    const sentBefore = req.body.file && (await ChatMessage.exists({ _id: req.body.id, careCircle: req.careCircle._id, sender: req.userId }));
-    const file = req.body.file && !sentBefore ? await takeUpload(req) : undefined;
+    const { id, replyTo } = req.body;
+    const sentBefore = id && (await ChatMessage.exists({ _id: id, careCircle: req.careCircle._id, sender: req.userId }));
+    const content = sentBefore ? {} : await contentOf(req);
+    // Deleted meanwhile: the answer itself must not be lost, it only goes without the quote.
+    const answered = replyTo && !sentBefore && (await ChatMessage.exists({ $and: [readable(req, other), { _id: replyTo, deletedAt: null }] }));
 
     const { doc, isNew } = await createOnce(
       ChatMessage,
-      req.body.id,
+      id,
       {
         careCircle: req.careCircle._id,
         chat: chatKey(me, other),
         ...(other !== EVERYONE && { people: [me, other] }),
         sender: req.userId,
-        text: req.body.text,
-        file,
+        ...content,
+        replyTo: answered?._id,
       },
       "sender"
     );
-    if (file) await ChatUpload.deleteOne({ _id: req.body.id });
+    if (req.body.file) await ChatUpload.deleteOne({ _id: id, sender: req.userId });
     if (isNew) await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId: other === EVERYONE ? EVERYONE : me });
 
-    await doc.populate("sender", "name");
-    return res.status(isNew ? 201 : 200).json({ success: true, data: { message: show(doc) } });
+    await doc.populate(DETAILS);
+    return res.status(isNew ? 201 : 200).json({ success: true, data: { message: show(doc.toObject(), req) } });
   } catch (error) {
     return next(error);
   }
@@ -203,7 +265,7 @@ const markRead = async (req, res, next) => {
   try {
     const mine = readable(req, req.params.with);
     const last = await ChatMessage.findOne({ $and: [mine, { _id: req.body.lastId }] }).select("createdAt").lean();
-    const moved = !!last && (await moveMark(req, mine.chat, { readAt: last.createdAt, deliveredAt: last.createdAt }));
+    const moved = !!last && (await moveMark(req, mine.chat, last.createdAt, true));
     res.locals.nothingNew = !moved; // the writers' ticks change only when the mark moved
     return res.json({ success: true, data: { read: !!last } });
   } catch (error) {
@@ -211,4 +273,13 @@ const markRead = async (req, res, next) => {
   }
 };
 
-module.exports = { listChats, listMessages, findReceivers, sendMessage, markRead, startUpload, getFileLink: getFileLink(readable) };
+module.exports = {
+  ...messageActions({ readable, show, withDetails, readersOf }),
+  listChats,
+  listMessages,
+  findReceivers,
+  sendMessage,
+  markRead,
+  startUpload,
+  getFileLink: getFileLink(readable),
+};

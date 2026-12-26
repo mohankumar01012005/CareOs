@@ -29,6 +29,7 @@ const PhoneCode = require("../models/PhoneCode");
 const CircleChange = require("../models/CircleChange");
 const ChatMessage = require("../models/ChatMessage");
 const ChatRead = require("../models/ChatRead");
+const ChatReceipt = require("../models/ChatReceipt");
 const ChatUpload = require("../models/ChatUpload");
 const { bumpChange } = require("../utils/changes.util");
 const GoogleTicket = require("../models/GoogleTicket");
@@ -74,6 +75,7 @@ const updateProfile = async (req, res, next) => {
 const CIRCLE_DATA_MODELS = [
   ChatMessage,
   ChatRead,
+  ChatReceipt,
   ChatUpload,
   CircleChange,
   CareCircleInvitation,
@@ -229,6 +231,8 @@ const deleteAccount = async (req, res, next) => {
       ProfilePhoto.deleteOne({ user: user._id }),
       Notification.deleteMany({ user: user._id }),
       ChatRead.deleteMany({ user: user._id }),
+      ChatReceipt.deleteMany({ user: user._id }),
+      ChatMessage.updateMany({ starredBy: user._id }, { $pull: { starredBy: user._id } }),
       SosAlert.deleteMany({ sentBy: user._id }), // has my location
       ReminderSms.deleteMany({ user: user._id }),
       user.googleId && GoogleTicket.deleteMany({ googleId: user.googleId }),

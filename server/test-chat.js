@@ -11,6 +11,7 @@ Object.assign(process.env, { USE_MOCK_S3: "true", MOCK_S3_URL: "http://localhost
 const app = require("./server");
 const ChatMessage = require("./src/models/ChatMessage");
 const ChatRead = require("./src/models/ChatRead");
+const ChatReceipt = require("./src/models/ChatReceipt");
 const ChatUpload = require("./src/models/ChatUpload");
 const { mockFiles } = require("./src/utils/s3.util");
 const { cleanChatUploads } = require("./src/jobs/chatUploads");
@@ -53,7 +54,7 @@ async function run() {
   await mongoose.connect(process.env.MONGO_URI, { dbName: `careos_test_chat_${Date.now()}` });
   let server;
   try {
-    await Promise.all([ChatMessage.init(), ChatRead.init(), ChatUpload.init()]);
+    await Promise.all([ChatMessage.init(), ChatRead.init(), ChatReceipt.init(), ChatUpload.init()]);
     await new Promise((r) => pushServer.listen(5119, "127.0.0.1", r));
     server = await new Promise((r) => {
       const s = app.listen(5118, () => r(s));
@@ -295,7 +296,7 @@ async function run() {
     await must("DELETE", `${c}/members/${(await must("GET", c, asha.token)).members.find((m) => m.user.id === meena.id).id}`, asha.token);
     await must("DELETE", "/auth/me", asha.token, { password: "Test1234" });
     check(mockFiles.size === 0, "The files are deleted from the storage too", [...mockFiles.keys()]);
-    check((await ChatMessage.countDocuments()) === 0 && (await ChatRead.countDocuments()) === 0, "The last person deletes their account: the chat is gone");
+    check((await ChatMessage.countDocuments()) === 0 && (await ChatRead.countDocuments()) === 0 && (await ChatReceipt.countDocuments()) === 0, "The last person deletes their account: the chat is gone");
 
     for (const [language, texts] of Object.entries(PUSH_TEXT))
       check(["all", "x"].every((chatId) => /Asha/.test(texts.CHAT_MESSAGE[1]({ actorName: "Asha", patientName: "Ramesh", chatId }))), `Push text in ${language}`);

@@ -2,11 +2,9 @@ const { body, param, query } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const { EVERYONE, MAX_CHAT_TEXT } = require("../models/ChatMessage");
 
-const chatWithRules = [
-  param("with")
-    .custom((value) => value === EVERYONE || /^[0-9a-f]{24}$/.test(value))
-    .withMessage("Choose everyone (all) or one person"),
-];
+const isChat = (value) => value === EVERYONE || /^[0-9a-f]{24}$/.test(value);
+const chatWithRules = [param("with").custom(isChat).withMessage("Choose everyone (all) or one person")];
+const messageRules = [...chatWithRules, param("messageId").isMongoId().withMessage("messageId must be the id of a message")];
 
 const listMessagesRules = [
   ...chatWithRules,
@@ -18,8 +16,12 @@ const sendMessageRules = [
   ...phoneEntryRules(),
   body("file").optional().isBoolean({ strict: true }).withMessage("file must be true or false"),
   body("id").if(body("file").equals("true")).exists().withMessage("id is needed to send a file"),
+  body("replyTo").optional().isMongoId().withMessage("replyTo must be the id of a message"),
+  body("forward").optional().isObject().withMessage("forward must have from and messageId"),
+  body("forward.from").if(body("forward").exists()).custom(isChat).withMessage("forward.from must be a chat"),
+  body("forward.messageId").if(body("forward").exists()).isMongoId().withMessage("forward.messageId must be the id of a message"),
   body("text")
-    .if((value, { req }) => req.body.file !== true || value !== undefined)
+    .if((value, { req }) => (req.body.file !== true && !req.body.forward) || value !== undefined)
     .isString()
     .withMessage("Write a message")
     .bail()
@@ -39,9 +41,16 @@ const startUploadRules = [
   body("durationSeconds").optional({ nullable: true }).isFloat({ min: 0, max: 36000 }).withMessage("durationSeconds must be a number").toFloat(),
 ];
 
+const changeMessageRules = [
+  ...messageRules,
+  body(["starred", "pinned"]).optional().isBoolean({ strict: true }).withMessage("starred and pinned must be true or false"),
+  body().custom((value) => value?.starred !== undefined || value?.pinned !== undefined).withMessage("Send starred or pinned"),
+];
+
+const deleteMessageRules = [...messageRules, query("for").isIn(["me", "everyone"]).withMessage("for must be me or everyone")];
+
 const fileLinkRules = [
-  ...chatWithRules,
-  param("messageId").isMongoId().withMessage("messageId must be the id of a message"),
+  ...messageRules,
   query("preview").optional().isIn(["1"]).withMessage("preview must be 1"),
 ];
 
@@ -50,4 +59,13 @@ const markReadRules = [
   body("lastId").isMongoId().withMessage("lastId must be the id of a message"),
 ];
 
-module.exports = { startUploadRules, fileLinkRules, chatWithRules, listMessagesRules, sendMessageRules, markReadRules };
+module.exports = {
+  startUploadRules,
+  fileLinkRules,
+  listMessagesRules,
+  sendMessageRules,
+  messageRules,
+  changeMessageRules,
+  deleteMessageRules,
+  markReadRules,
+};

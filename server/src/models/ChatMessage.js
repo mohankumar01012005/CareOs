@@ -30,11 +30,24 @@ const chatMessageSchema = new mongoose.Schema({
     ),
     default: undefined,
   },
+  /** The message this one answers, in the same chat. */
+  replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "ChatMessage" },
+  /** Copied from another message with "Forward". The file is shared, not stored again. */
+  forwarded: { type: Boolean, default: false },
+  /** Pinned on top of this chat, for everybody in it. */
+  pinnedAt: Date,
+  /** Private to each person: nobody is told. */
+  starredBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  /** "Delete for me". */
+  hiddenFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  /** "Delete for everyone": text and file are really gone, only "This message was deleted" is left. */
+  deletedAt: Date,
   createdAt: { type: Date, default: Date.now },
 });
 
 chatMessageSchema.index({ careCircle: 1, chat: 1, createdAt: -1, _id: -1 });
 chatMessageSchema.index({ careCircle: 1, people: 1 });
+chatMessageSchema.index({ careCircle: 1, starredBy: 1 });
 
 /** The same name for both people, whoever asks. */
 const chatKey = (me, other) => (other === EVERYONE ? EVERYONE : [String(me), String(other)].sort().join("_"));

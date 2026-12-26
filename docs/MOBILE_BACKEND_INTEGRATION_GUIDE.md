@@ -532,8 +532,12 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 | Method | Path | Body / query | Result |
 |---|---|---|---|
 | `GET` | `/` | – | `data: { chats, unreadCount }`. `chats[]`: `with, name, profilePhoto, role, active, lastMessage, unread`; `all` first (`name: null`), then people, newest chat first. Somebody who left stays with `active: false` when there are messages |
-| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, file { kind, name, mimeType, size, durationSeconds, hasPreview } or null, sender { id, name }, createdAt`, and on my own messages `status`: `SENT`, `DELIVERED` (their app has loaded it), `SEEN`. In the group: true for everybody who was a member when it was written |
-| `POST` | `/:with/messages` | `{ text (1–2000), id? }`, or `{ id, file: true }` after an upload | 201 `data: { message }`; 200 when this `id` is already saved. 404 `MEMBER_NOT_FOUND` for somebody who is not an active member |
+| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore, pinned }`, newest first, 30 at a time; `pinned` (at most 3) only without `before`. `messages[]`: `id, text, file { kind, name, mimeType, size, durationSeconds, hasPreview } or null, sender { id, name }, createdAt`, `deleted, forwarded, pinned (for all), starred (only mine), replyTo { id, text, file, sender, createdAt, deleted } or null`, and on my own messages `status`: `SENT`, `DELIVERED` (their app has loaded it), `SEEN`. In the group: true for everybody who was a member when it was written |
+| `POST` | `/:with/messages` | `{ text (1–2000), id? }`, `{ id, file: true }` after an upload, or `{ id?, forward: { from, messageId } }` (`from`: the chat it is in). Optional `replyTo` (message id of this chat; left out when it was deleted meanwhile) | 201 `data: { message }`; 200 when this `id` is already saved. 404 `MEMBER_NOT_FOUND` for somebody who is not an active member, `MESSAGE_GONE` when the forwarded one is gone |
+| `PATCH` | `/:with/messages/:id` | `{ starred }` and/or `{ pinned }` | Star: only for me. Pin: for everybody in the chat; a fourth pin takes the place of the oldest |
+| `DELETE` | `/:with/messages/:id` | `?for=me\|everyone` | `everyone`: only my own (403 `NOT_YOUR_MESSAGE`), no time limit; text and file are really deleted, `deleted: true` is left |
+| `GET` | `/:with/messages/:id/info` | – | `data: { sentAt, people[] }`: `id, name, profilePhoto, status, deliveredAt, seenAt`. For a message of somebody else only my own times. Times are `null` when it happened before they were kept (`ChatReceipt`) |
+| `GET` | `/starred` | – | `data: { messages }`: my starred messages of all chats (at most 200), each with `with` |
 | `POST` | `/:with/read` | `{ lastId }` | Everything up to this message is read. Changes the `chat` number in 4.9.2 only when the mark moved, so the writer's ticks change |
 
 **Files** (`kind`: `PHOTO` jpg/png ≤ 10 MB, `VIDEO` mp4/m4v/3gp/mov/webm ≤ 50 MB, `DOCUMENT` pdf/doc/docx/xls/xlsx/txt ≤ 20 MB, `VOICE` m4a ≤ 10 MB) do not go through the API, because Vercel takes only 4.5 MB:
@@ -548,7 +552,9 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 - Messages to everyone are shown from the time the person joined (again) onwards.
 - The others get a push `CHAT_MESSAGE` with `data: { circleId, chatId }` (`all`, or the user id of the sender). It never has the message in it, and there is no entry in `/api/notifications`.
 - Messages are stored like other care data, not end-to-end encrypted. They stay when somebody deletes their account ("Deleted user") and are deleted with the care circle.
-- Tests: `server/test-chat.js`.
+- Somebody who joined the group later does not see an older message inside an answer (`replyTo: null`).
+- A forwarded file is stored once and deleted with the last message that has it.
+- Tests: `server/test-chat.js`, `server/test-chat-actions.js`.
 
 ### 4.9.2 Live updates and edit conflicts
 
