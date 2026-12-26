@@ -6,11 +6,14 @@ const http = require("http");
 const path = require("path");
 const mongoose = require("mongoose");
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
-Object.assign(process.env, { USE_MOCK_S3: "true", SMTP_HOST: "", EXPO_PUSH_URL: "http://127.0.0.1:5119" });
+Object.assign(process.env, { USE_MOCK_S3: "true", MOCK_S3_URL: "http://localhost/mock-files", SMTP_HOST: "", EXPO_PUSH_URL: "http://127.0.0.1:5119" });
 
 const app = require("./server");
 const ChatMessage = require("./src/models/ChatMessage");
 const ChatRead = require("./src/models/ChatRead");
+const ChatUpload = require("./src/models/ChatUpload");
+const { mockFiles } = require("./src/utils/s3.util");
+const { cleanChatUploads } = require("./src/jobs/chatUploads");
 const Notification = require("./src/models/Notification");
 const { PUSH_TEXT } = require("./src/utils/notify.util");
 
@@ -50,7 +53,7 @@ async function run() {
   await mongoose.connect(process.env.MONGO_URI, { dbName: `careos_test_chat_${Date.now()}` });
   let server;
   try {
-    await Promise.all([ChatMessage.init(), ChatRead.init()]);
+    await Promise.all([ChatMessage.init(), ChatRead.init(), ChatUpload.init()]);
     await new Promise((r) => pushServer.listen(5119, "127.0.0.1", r));
     server = await new Promise((r) => {
       const s = app.listen(5118, () => r(s));
@@ -130,6 +133,77 @@ async function run() {
     const both = await Promise.all([1, 2].map(() => call("POST", `${c}/chat/all/read`, ravi.token, { lastId: newer.id })));
     check(both.every((x) => x.status === 200), "Two first reads at the same moment both work", both);
 
+    // Files
+    const pdf = Buffer.from("%PDF-1.4 blood report");
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypmp42 a video")]);
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const start = (p, other, body) => call("POST", `${c}/chat/${other}/files`, p.token, body);
+    const newId = () => new mongoose.Types.ObjectId().toString();
+    /** What the phone does: ask where to, send the file there, then make it a message. */
+    const sendFile = async (p, other, kind, name, content, extra = {}) => {
+      const fileId = extra.id ?? newId();
+      const began = await start(p, other, { id: fileId, kind, name, size: content.length, ...extra });
+      if (began.status >= 300) return began;
+      if (began.data.uploadUrl) mockFiles.set(began.data.uploadUrl.split("/mock-files/")[1], { buffer: content, contentType: began.data.headers["Content-Type"] });
+      return { ...(await call("POST", `${c}/chat/${other}/messages`, p.token, { id: fileId, file: true })), uploaded: !!began.data.uploadUrl };
+    };
+    const beforeFiles = await changes();
+    takePushes();
+    const waitingId = newId();
+    await start(asha, doctor.id, { id: waitingId, kind: "DOCUMENT", name: "scan.pdf", size: 5 });
+    check((await changes()) === beforeFiles && takePushes().length === 0, "Starting to send a file tells nobody yet");
+    check((await call("POST", `${c}/chat/${doctor.id}/messages`, asha.token, { id: waitingId, file: true })).code === "FILE_NOT_UPLOADED", "No message before the file has arrived");
+
+    const doc = await sendFile(asha, doctor.id, "DOCUMENT", "Blood report.pdf", pdf);
+    check(doc.status === 201 && doc.data.message.file.name === "Blood report.pdf" && doc.data.message.file.size === pdf.length, "A document is sent", doc);
+    check(!JSON.stringify([doc, await messages(doctor, asha.id), await chats(doctor)]).includes("s3Key"), "Where it is stored is never told");
+    sent = takePushes();
+    check(sent.length === 1 && !JSON.stringify(sent).includes("Blood"), "One push, without the name of the file", sent);
+    check((await ChatUpload.countDocuments({ _id: doc.data.message.id })) === 0, "The upload record is gone");
+    const docId = doc.data.message.id;
+    const link = await call("GET", `${c}/chat/${asha.id}/files/${docId}`, doctor.token);
+    check(link.status === 200 && link.data.url.includes(docId), "The doctor gets a link to open it", link);
+    check((await call("GET", `${c}/chat/${asha.id}/files/${docId}`, ravi.token)).status === 404 && (await call("GET", `${c}/chat/all/files/${docId}`, ravi.token)).status === 404, "Nobody else gets a link to a private file");
+    check((await call("GET", `${c}/chat/${asha.id}/files/${docId}`, stranger.token)).status === 403, "Nor a stranger");
+    check((await call("GET", `${c}/chat/${asha.id}/files/${secret}`, doctor.token)).status === 404, "A text message has no file link");
+
+    for (const [kind, name, content] of [["PHOTO", "a.jpg", jpg], ["VIDEO", "b.mp4", mp4], ["VOICE", "c.m4a", mp4]]) {
+      const r = await sendFile(ravi, "all", kind, name, content, { durationSeconds: kind === "PHOTO" ? null : 12.5 });
+      check(r.status === 201 && r.data.message.file.kind === kind, `${kind} to everyone`, r);
+    }
+    takePushes();
+    const twice = await sendFile(asha, doctor.id, "DOCUMENT", "Blood report.pdf", pdf, { id: docId });
+    check(twice.status === 200 && twice.uploaded === false && takePushes().length === 0, "Sent again after a lost answer: no second upload, message or push", twice);
+    const half = newId();
+    const h1 = await start(asha, "all", { id: half, kind: "PHOTO", name: "a.jpg", size: jpg.length });
+    mockFiles.set(h1.data.uploadUrl.split("/mock-files/")[1], { buffer: jpg });
+    const h2 = await start(asha, "all", { id: half, kind: "PHOTO", name: "a.jpg", size: jpg.length });
+    check(h2.data.uploadUrl === null, "A file that already arrived is not uploaded again", h2);
+    check((await start(ravi, "all", { id: half, kind: "PHOTO", name: "a.jpg", size: jpg.length })).status === 409, "Somebody else's upload cannot be taken over");
+    check((await call("POST", `${c}/chat/all/messages`, ravi.token, { id: half, file: true })).status === 409, "Nor sent as one's own");
+
+    for (const [name, code, args] of [
+      ["A program", "UNSUPPORTED_FILE_TYPE", ["DOCUMENT", "virus.exe", pdf]],
+      ["A web page", "UNSUPPORTED_FILE_TYPE", ["DOCUMENT", "page.html", pdf]],
+      ["A program named .pdf", "CORRUPTED_OR_DISGUISED_FILE", ["DOCUMENT", "bill.pdf", Buffer.from("MZ this is a program")]],
+      ["A picture named .mp4", "CORRUPTED_OR_DISGUISED_FILE", ["VIDEO", "x.mp4", Buffer.concat([jpg, jpg])]],
+    ]) {
+      const r = await sendFile(asha, "all", ...args);
+      check(r.code === code, `${name} is refused`, r);
+    }
+    for (const [kind, name, mb] of [["VIDEO", "v.mp4", 50], ["DOCUMENT", "d.pdf", 20], ["PHOTO", "p.jpg", 10]]) {
+      const size = mb * 1024 * 1024;
+      check((await start(asha, "all", { id: newId(), kind, name, size })).status === 201 && (await start(asha, "all", { id: newId(), kind, name, size: size + 1 })).code === "FILE_TOO_LARGE", `${kind}: up to ${mb} MB`);
+    }
+    check((await start(stranger, "all", { id: newId(), kind: "PHOTO", name: "a.jpg", size: 8 })).status === 403, "A stranger cannot send a file");
+    check((await start(asha, stranger.id, { id: newId(), kind: "PHOTO", name: "a.jpg", size: 8 })).status === 404, "Nor can one be sent to a stranger");
+    check((await call("POST", `${c}/chat/all/messages`, asha.token, { file: true })).status === 400, "A file needs an id");
+
+    const kept = mockFiles.size;
+    check((await cleanChatUploads()) === 0, "New uploads are not cleaned up");
+    const cleaned = await cleanChatUploads(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    check(cleaned > 0 && (await ChatUpload.countDocuments()) === 0 && mockFiles.size === kept - 1 && [...mockFiles.keys()].some((k) => k.includes(docId)), "After two days unfinished uploads are deleted, sent files stay", { cleaned, kept, now: mockFiles.size });
+
     // Ticks
     const tick = async (p, other, messageId) => (await messages(p, other)).messages.find((m) => m.id === messageId).status;
     const t1 = (await say(asha, ravi.id, "One")).data.message.id;
@@ -202,7 +276,7 @@ async function run() {
     await say(asha, "all", "The doctor left");
     check(!takePushes().some((m) => m.to.includes(doctor.id)), "And gets no push");
     const gone = (await chats(asha)).chats.find((x) => x.with === doctor.id);
-    check(gone?.active === false && gone.lastMessage.id === secret, "Asha still finds what they wrote to each other", gone);
+    check(gone?.active === false && gone.lastMessage.id === docId, "Asha still finds what they wrote to each other", gone);
 
     // Deleted account
     await must("DELETE", "/auth/me", ravi.token, { password: "Test1234" });
@@ -210,6 +284,7 @@ async function run() {
     check((await messages(asha, "all")).messages.some((m) => m.text === "Good to hear" && m.sender.name === "Deleted user"), "The messages stay, as Deleted user");
     await must("DELETE", `${c}/members/${(await must("GET", c, asha.token)).members.find((m) => m.user.id === meena.id).id}`, asha.token);
     await must("DELETE", "/auth/me", asha.token, { password: "Test1234" });
+    check(mockFiles.size === 0, "The files are deleted from the storage too", [...mockFiles.keys()]);
     check((await ChatMessage.countDocuments()) === 0 && (await ChatRead.countDocuments()) === 0, "The last person deletes their account: the chat is gone");
 
     for (const [language, texts] of Object.entries(PUSH_TEXT))

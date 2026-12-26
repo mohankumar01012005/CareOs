@@ -6,9 +6,11 @@ const { MEMBERSHIP_STATUS } = require("../constants/roles");
 const { createOnce } = require("../utils/phoneEntry.util");
 const { notifyChat } = require("../utils/notify.util");
 const { bumpChange } = require("../utils/changes.util");
+const ChatUpload = require("../models/ChatUpload");
+const { startUpload, takeUpload, getFileLink } = require("./chatFile.controller");
 const { EVERYONE, chatKey } = ChatMessage;
 
-/** Text messages between the people of a care circle: one chat with everyone, and private ones. */
+/** Messages between the people of a care circle: one chat with everyone, and private ones. */
 
 const PAGE = 30;
 /** The app shows "99+". */
@@ -24,6 +26,9 @@ const readable = (req, other) => ({
 const show = (message) => ({
   id: message._id,
   text: message.text,
+  file: message.file
+    ? (({ kind, name, mimeType, size, durationSeconds }) => ({ kind, name, mimeType, size, durationSeconds }))(message.file)
+    : null,
   sender: { id: message.sender?._id ?? null, name: message.sender?.name ?? null },
   createdAt: message.createdAt,
 });
@@ -146,16 +151,29 @@ const listMessages = async (req, res, next) => {
   }
 };
 
-/** POST /chat/:with/messages  Body: { text, id? }. The same id sent again is saved once and pushed once. */
+/** The people this message goes to; refuses (404) a person who is not in the care circle. */
+const findReceivers = async (req, res, next) => {
+  try {
+    const other = req.params.with;
+    const members = (await activeMembers(req.careCircle._id)).filter((m) => m.user);
+    const to = members.map((m) => String(m.user._id)).filter((id) => id !== String(req.userId) && (other === EVERYONE || id === other));
+    if (other !== EVERYONE && !to.length) {
+      return res.status(404).json({ success: false, message: "This person is not in the care circle.", code: "MEMBER_NOT_FOUND" });
+    }
+    res.locals.receivers = to;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/** POST /chat/:with/messages  Body: { text, id? } or, after its upload, { id, file: true }. The same id sent again is saved once and pushed once. */
 const sendMessage = async (req, res, next) => {
   try {
     const other = req.params.with;
     const me = String(req.userId);
-    const members = (await activeMembers(req.careCircle._id)).filter((m) => m.user);
-    const to = members.map((m) => String(m.user._id)).filter((id) => id !== me && (other === EVERYONE || id === other));
-    if (other !== EVERYONE && !to.length) {
-      return res.status(404).json({ success: false, message: "This person is not in the care circle.", code: "MEMBER_NOT_FOUND" });
-    }
+    const sentBefore = req.body.file && (await ChatMessage.exists({ _id: req.body.id, careCircle: req.careCircle._id, sender: req.userId }));
+    const file = req.body.file && !sentBefore ? await takeUpload(req) : undefined;
 
     const { doc, isNew } = await createOnce(
       ChatMessage,
@@ -166,10 +184,12 @@ const sendMessage = async (req, res, next) => {
         ...(other !== EVERYONE && { people: [me, other] }),
         sender: req.userId,
         text: req.body.text,
+        file,
       },
       "sender"
     );
-    if (isNew) await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: to, chatId: other === EVERYONE ? EVERYONE : me });
+    if (file) await ChatUpload.deleteOne({ _id: req.body.id });
+    if (isNew) await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId: other === EVERYONE ? EVERYONE : me });
 
     await doc.populate("sender", "name");
     return res.status(isNew ? 201 : 200).json({ success: true, data: { message: show(doc) } });
@@ -191,4 +211,4 @@ const markRead = async (req, res, next) => {
   }
 };
 
-module.exports = { listChats, listMessages, sendMessage, markRead };
+module.exports = { listChats, listMessages, findReceivers, sendMessage, markRead, startUpload, getFileLink: getFileLink(readable) };

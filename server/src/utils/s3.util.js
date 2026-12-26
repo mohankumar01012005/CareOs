@@ -37,6 +37,8 @@ const EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS =
  */
 const s3Client = new S3Client({
   region: AWS_REGION,
+  // Otherwise signed upload links contain the checksum of an empty file, and every upload is refused.
+  requestChecksumCalculation: "WHEN_REQUIRED",
   ...(process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
     ? {
         credentials: {
@@ -422,6 +424,40 @@ const getPresignedDownloadUrl = async ({
 };
 
 /**
+ * Link for a phone to send one file straight to the storage, for files too big for the server.
+ * It works for exactly this size and type. S3 encrypts it with the bucket's default (SSE-S3).
+ */
+const getUploadUrl = async ({ bucket = S3_DOCUMENT_BUCKET, key, contentType, size, expiresInSeconds = 900 }) => {
+  const headers = { "Content-Type": contentType };
+  if (process.env.USE_MOCK_S3 === "true") return { url: `${process.env.MOCK_S3_URL || "http://localhost/mock-files"}/${key}`, headers };
+
+  assertStorageConfigured(bucket);
+  const command = new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType, ContentLength: size });
+  const url = await getSignedUrl(s3Client, command, {
+    expiresIn: expiresInSeconds,
+    signableHeaders: new Set(["content-type", "content-length"]),
+  });
+  return { url, headers };
+};
+
+/** Size and first bytes of a stored file; null when it is not there. */
+const readUploadedFile = async ({ bucket = S3_DOCUMENT_BUCKET, key }) => {
+  if (process.env.USE_MOCK_S3 === "true") {
+    const file = mockFiles.get(key);
+    return file ? { size: file.buffer.length, start: file.buffer.subarray(0, 512) } : null;
+  }
+  assertStorageConfigured(bucket);
+  try {
+    const { ContentRange, Body } = await s3Client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: "bytes=0-511" }));
+    return { size: Number(ContentRange.split("/")[1]), start: Buffer.from(await Body.transformToByteArray()) };
+  } catch (error) {
+    // Our key may not list the bucket, so S3 says "denied" (403) for a file that does not exist.
+    if ([403, 404, 416].includes(error.$metadata?.httpStatusCode)) return null;
+    throw error;
+  }
+};
+
+/**
  * Delete an object from S3
  */
 const deleteFileFromS3 = async ({ bucket = S3_DOCUMENT_BUCKET, key }) => {
@@ -492,6 +528,8 @@ module.exports = {
   validateFileForUpload,
   uploadFileToS3,
   getPresignedDownloadUrl,
+  getUploadUrl,
+  readUploadedFile,
   deleteFileFromS3,
   checkFileExistsInS3,
 };

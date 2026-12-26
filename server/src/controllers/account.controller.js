@@ -28,6 +28,7 @@ const PhoneCode = require("../models/PhoneCode");
 const CircleChange = require("../models/CircleChange");
 const ChatMessage = require("../models/ChatMessage");
 const ChatRead = require("../models/ChatRead");
+const ChatUpload = require("../models/ChatUpload");
 const { bumpChange } = require("../utils/changes.util");
 const GoogleTicket = require("../models/GoogleTicket");
 const { takePhoneCode } = require("./phoneAuth.controller");
@@ -72,6 +73,7 @@ const updateProfile = async (req, res, next) => {
 const CIRCLE_DATA_MODELS = [
   ChatMessage,
   ChatRead,
+  ChatUpload,
   CircleChange,
   CareCircleInvitation,
   CareNote,
@@ -98,6 +100,13 @@ const deleteCircleWithData = async (circle) => {
   }
   const notes = await CareNote.find({ careCircle: circle._id, "files.0": { $exists: true } }).select("files").lean();
   for (const file of notes.flatMap((note) => note.files)) {
+    await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
+  }
+  const [sent, unfinished] = await Promise.all([
+    ChatMessage.find({ careCircle: circle._id, file: { $exists: true } }).select("file").lean(),
+    ChatUpload.find({ careCircle: circle._id }).lean(),
+  ]);
+  for (const file of [...sent.map((m) => m.file), ...unfinished]) {
     await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
   }
   await CareDocument.deleteMany({ careCircle: circle._id });
