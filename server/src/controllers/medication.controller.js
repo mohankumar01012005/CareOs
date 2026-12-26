@@ -335,10 +335,15 @@ const recordDose = async (req, res, next) => {
         },
       });
 
+    // The same entry may have been saved by a second request since the first look.
+    const replyDuplicate = async () => {
+      const mine = await findSentBefore();
+      return mine ? replySentBefore(mine) : replyAlreadyLogged(await findExistingLog());
+    };
+
     // Prevent duplicate logs for fixed slots on the same day
     if (slot !== "as_needed") {
-      const existingLog = await findExistingLog();
-      if (existingLog) return replyAlreadyLogged(existingLog);
+      if (await findExistingLog()) return replyDuplicate();
     }
 
     const careRecipientId =
@@ -381,8 +386,7 @@ const recordDose = async (req, res, next) => {
     } catch (error) {
       // Someone else recorded this dose at the same moment; the unique index let only one through.
       if (error.code !== 11000) throw error;
-      const mine = await findSentBefore();
-      return mine ? replySentBefore(mine) : replyAlreadyLogged(await findExistingLog());
+      return replyDuplicate();
     }
 
     // Only after the dose is saved, so a rejected duplicate never reduces stock.
