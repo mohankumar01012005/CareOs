@@ -27,7 +27,7 @@ const trackChanges = (req, res, next) => {
   const section = CIRCLE_SECTIONS.includes(part) ? part : "circle"; // patient details, members, invitations
   const send = res.json.bind(res);
   res.json = (body) => {
-    if (res.statusCode >= 300) return send(body);
+    if (res.statusCode >= 300 || res.locals.nothingNew) return send(body);
     bumpChange(circleId, section).finally(() => send(body));
     return res;
   };

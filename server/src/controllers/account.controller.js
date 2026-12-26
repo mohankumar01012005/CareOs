@@ -26,6 +26,8 @@ const PushDevice = require("../models/PushDevice");
 const PasswordReset = require("../models/PasswordReset");
 const PhoneCode = require("../models/PhoneCode");
 const CircleChange = require("../models/CircleChange");
+const ChatMessage = require("../models/ChatMessage");
+const ChatRead = require("../models/ChatRead");
 const { bumpChange } = require("../utils/changes.util");
 const GoogleTicket = require("../models/GoogleTicket");
 const { takePhoneCode } = require("./phoneAuth.controller");
@@ -68,6 +70,8 @@ const updateProfile = async (req, res, next) => {
 
 /** Everything a care circle owns, removed when its only member deletes their account. */
 const CIRCLE_DATA_MODELS = [
+  ChatMessage,
+  ChatRead,
   CircleChange,
   CareCircleInvitation,
   CareNote,
@@ -216,6 +220,7 @@ const deleteAccount = async (req, res, next) => {
       PasswordReset.deleteMany({ userId: user._id }),
       ProfilePhoto.deleteOne({ user: user._id }),
       Notification.deleteMany({ user: user._id }),
+      ChatRead.deleteMany({ user: user._id }),
       SosAlert.deleteMany({ sentBy: user._id }), // has my location
       ReminderSms.deleteMany({ user: user._id }),
       user.googleId && GoogleTicket.deleteMany({ googleId: user.googleId }),

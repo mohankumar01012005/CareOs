@@ -525,9 +525,25 @@ All members can read. `MAIN_CARETAKER`, `SUB_CARETAKER`, `FAMILY_MEMBER` and `CA
 
 A photo of the prescription is a normal document (4.8): send `visitId` with the upload, list them with `?visit=<id>`.
 
+### 4.9.6 Chat (`/api/care-circles/:circleId/chat`, all members)
+
+Text messages. `:with` is `all` (everyone in the care circle) or the user id of one person (private: only the two of them get it from the API, not the main caretaker either).
+
+| Method | Path | Body / query | Result |
+|---|---|---|---|
+| `GET` | `/` | – | `data: { chats, unreadCount }`. `chats[]`: `with, name, profilePhoto, role, active, lastMessage, unread`; `all` first (`name: null`), then people, newest chat first. Somebody who left stays with `active: false` when there are messages |
+| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, sender { id, name }, createdAt` |
+| `POST` | `/:with/messages` | `{ text (1–2000), id? }` | 201 `data: { message }`; 200 when this `id` is already saved. 404 `MEMBER_NOT_FOUND` for somebody who is not an active member |
+| `POST` | `/:with/read` | `{ lastId }` | Everything up to this message is read. Does not change the `chat` number in 4.9.2 |
+
+- Messages to everyone are shown from the time the person joined (again) onwards.
+- The others get a push `CHAT_MESSAGE` with `data: { circleId, chatId }` (`all`, or the user id of the sender). It never has the message in it, and there is no entry in `/api/notifications`.
+- Messages are stored like other care data, not end-to-end encrypted. They stay when somebody deletes their account ("Deleted user") and are deleted with the care circle.
+- Tests: `server/test-chat.js`.
+
 ### 4.9.2 Live updates and edit conflicts
 
-- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos, visits } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds and load again only the sections whose number changed.
+- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos, visits, chat } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds (every 4 with a chat on the screen) and load again only the sections whose number changed.
 - Tasks, medicines, notes, documents, the care circle (patient details) and the health baseline have `editVersion`. Send back the `editVersion` the form was filled from with `PATCH` / `PUT`. If somebody saved another edit meanwhile, the answer is 409 `EDIT_CONFLICT`: show the new version, then let the person edit again. Without `editVersion` nothing is checked (older apps).
 - Only edits count. Giving a dose, marking a task done or a note as seen does not cause a conflict. Leave `stock.currentQuantity` out of a medicine edit when the person did not change it.
 
@@ -554,6 +570,7 @@ Safe to send late and more than once. Optional body fields:
 | `POST .../medications/:medicationId/doses` | `id`, `administeredAt` |
 | `PATCH .../medications/doses/:doseLogId` | `administeredAt` |
 | `PATCH .../tasks/:taskId/status` | `completedAt` |
+| `POST .../chat/:with/messages` | `id` |
 
 - `id`: 24 hex characters made on the phone; becomes the record's id. Sending the same `id` again returns the saved record (no second record, no second alert, stock counted once).
 - Times are ISO. A missing or future time becomes "now".

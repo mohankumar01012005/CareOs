@@ -16,6 +16,7 @@ const PUSH_BATCH = 100;
 
 const PUSH_TEXT = {
   en: {
+    CHAT_MESSAGE: ["New message", (d) => (d.chatId === "all" ? `${d.actorName} wrote to everyone in ${d.patientName}'s group.` : `${d.actorName} sent you a message.`)],
     TASK_ASSIGNED: ["New task for you", (d) => `${d.actorName} gave you a task for ${d.patientName}.`],
     NOTE_URGENT: ["Urgent note", (d) => `${d.actorName} wrote an urgent note about ${d.patientName}.`],
     VITAL_ABNORMAL: ["Health reading needs attention", (d) => `Please check ${d.patientName}'s new reading.`],
@@ -55,6 +56,7 @@ const PUSH_TEXT = {
     ],
   },
   hi: {
+    CHAT_MESSAGE: ["नया संदेश", (d) => (d.chatId === "all" ? `${d.actorName} ने ${d.patientName} के समूह में सबको संदेश भेजा है।` : `${d.actorName} ने आपको संदेश भेजा है।`)],
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
     NOTE_URGENT: ["ज़रूरी नोट", (d) => `${d.actorName} ने ${d.patientName} के बारे में ज़रूरी नोट लिखा है।`],
     VITAL_ABNORMAL: ["रीडिंग पर ध्यान दें", (d) => `कृपया ${d.patientName} की नई रीडिंग देखें।`],
@@ -94,6 +96,7 @@ const PUSH_TEXT = {
     ],
   },
   te: {
+    CHAT_MESSAGE: ["కొత్త మెసేజ్", (d) => (d.chatId === "all" ? `${d.patientName} గ్రూప్‌లో ${d.actorName} అందరికీ మెసేజ్ పంపారు.` : `${d.actorName} మీకు మెసేజ్ పంపారు.`)],
     TASK_ASSIGNED: ["మీకు కొత్త పని", (d) => `${d.actorName} మీకు ${d.patientName} కోసం ఒక పని ఇచ్చారు.`],
     NOTE_URGENT: ["అత్యవసర నోట్", (d) => `${d.actorName} ${d.patientName} గురించి అత్యవసర నోట్ రాశారు.`],
     VITAL_ABNORMAL: ["రీడింగ్‌ను గమనించండి", (d) => `దయచేసి ${d.patientName} కొత్త రీడింగ్ చూడండి.`],
@@ -133,6 +136,7 @@ const PUSH_TEXT = {
     ],
   },
   ta: {
+    CHAT_MESSAGE: ["புதிய செய்தி", (d) => (d.chatId === "all" ? `${d.patientName} குழுவில் ${d.actorName} அனைவருக்கும் செய்தி அனுப்பினார்.` : `${d.actorName} உங்களுக்குச் செய்தி அனுப்பினார்.`)],
     TASK_ASSIGNED: ["உங்களுக்குப் புதிய வேலை", (d) => `${d.actorName} உங்களுக்கு ${d.patientName} க்காக ஒரு வேலை கொடுத்தார்.`],
     NOTE_URGENT: ["அவசரக் குறிப்பு", (d) => `${d.actorName} ${d.patientName} பற்றி அவசரக் குறிப்பு எழுதினார்.`],
     VITAL_ABNORMAL: ["அளவைக் கவனிக்கவும்", (d) => `${d.patientName} இன் புதிய அளவைப் பார்க்கவும்.`],
@@ -172,6 +176,7 @@ const PUSH_TEXT = {
     ],
   },
   kn: {
+    CHAT_MESSAGE: ["ಹೊಸ ಸಂದೇಶ", (d) => (d.chatId === "all" ? `${d.patientName} ಗುಂಪಿನಲ್ಲಿ ${d.actorName} ಎಲ್ಲರಿಗೂ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.` : `${d.actorName} ನಿಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.`)],
     TASK_ASSIGNED: ["ನಿಮಗೆ ಹೊಸ ಕೆಲಸ", (d) => `${d.actorName} ನಿಮಗೆ ${d.patientName} ಗಾಗಿ ಒಂದು ಕೆಲಸ ಕೊಟ್ಟಿದ್ದಾರೆ.`],
     NOTE_URGENT: ["ತುರ್ತು ಟಿಪ್ಪಣಿ", (d) => `${d.actorName} ${d.patientName} ಬಗ್ಗೆ ತುರ್ತು ಟಿಪ್ಪಣಿ ಬರೆದಿದ್ದಾರೆ.`],
     VITAL_ABNORMAL: ["ರೀಡಿಂಗ್ ಗಮನಿಸಿ", (d) => `ದಯವಿಟ್ಟು ${d.patientName} ಅವರ ಹೊಸ ರೀಡಿಂಗ್ ನೋಡಿ.`],
@@ -249,13 +254,14 @@ const sendPush = async (saved) => {
         priority: "high",
         channelId: PUSH_CHANNEL[n.type] || "family",
         data: {
-          id: n._id.toString(),
+          ...(n._id && { id: n._id.toString() }),
           ...(PUSH_TYPE[n.type] || { type: n.type }),
           circleId: n.careCircle.toString(),
           ...(n.data.taskId && { taskId: n.data.taskId }),
           ...(n.data.sosId && { sosId: n.data.sosId }),
           ...(n.data.visitId && { visitId: n.data.visitId }),
           ...(n.data.medicineId && { medicineId: n.data.medicineId }),
+          ...(n.data.chatId && { chatId: n.data.chatId }),
         },
       };
     });
@@ -303,6 +309,20 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
     await sendPush(saved);
   } catch (error) {
     console.error("Notification failed:", type, error.name);
+  }
+};
+
+/**
+ * A chat message: only a push, never an entry behind the bell (the chat has its own unread number).
+ * The push does not have the message itself, because it can be read on a locked phone.
+ */
+const notifyChat = async ({ careCircle, actor, userIds, chatId }) => {
+  try {
+    if (!userIds.length) return;
+    const data = { actorName: actor.name, patientName: careCircle.careRecipient?.fullName || careCircle.name, chatId };
+    await sendPush(userIds.map((user) => ({ user, careCircle: careCircle._id, type: "CHAT_MESSAGE", data })));
+  } catch (error) {
+    console.error("Notification failed: CHAT_MESSAGE", error.name);
   }
 };
 
@@ -416,6 +436,7 @@ module.exports = {
   notifyVisitRequest,
   notifyVisitReply,
   notifyUsers,
+  notifyChat,
   notifyCarers,
   notifyCaretakers,
 };

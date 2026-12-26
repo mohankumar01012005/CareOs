@@ -13,6 +13,7 @@ const careNoteRoutes = require("./careNote.routes");
 const careDocumentRoutes = require("./careDocument.routes");
 const healthTrackerRoutes = require("./healthTracker.routes");
 const sosRoutes = require("./sos.routes");
+const chatRoutes = require("./chat.routes");
 const { authenticate } = require("../middleware/auth.middleware");
 const {
   verifyCircleMembership,
@@ -255,6 +256,7 @@ router.use("/:circleId/visits", require("./doctorVisit.routes"));
 
 // Ask the family for help (see sos.controller.js)
 router.use("/:circleId/sos", sosRoutes);
+router.use("/:circleId/chat", chatRoutes);
 
 module.exports = router;
 
