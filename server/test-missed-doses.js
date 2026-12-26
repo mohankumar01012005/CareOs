@@ -112,6 +112,7 @@ async function run() {
     const sugar = await addMedicine("Metformin", [{ slot: "morning", time: "8:00" }, { slot: "night" }]);
     r = await runMissedDoses(at("09:00"));
     let sent = takePushes();
+    check(sent.every((m) => m.channelId === "dose_missed"), "Uses the missed-medicine channel (long vibration)", sent.map((m) => m.channelId));
     check(r.alerts === 1 && sent.map((m) => m.to).sort().join() === [family.device, helper.device, main.device].sort().join(),
       "1 hour late: one alert for both medicines, to family and helper, not patient or doctor", sent);
     const english = sent.find((m) => m.to === family.device);

@@ -175,6 +175,12 @@ function visitAt(d, language) {
 /** Apps older than these types open the Medicines screen; newer ones go by `screen`. */
 const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDICINE", screen: "shopping" } };
 
+/**
+ * Android channels with their own sound and vibration, made by the app. Versions that do not have one use their default.
+ * An SOS rings like an alarm for two minutes on app 1.3.0 and later (modules/sos-alarm in the app).
+ */
+const PUSH_CHANNEL = { SOS: "sos", DOSE_MISSED: "dose_missed" };
+
 /** "Amlodipine 5mg" — without repeating the dose when the name already has it ("Metformin 500mg"). */
 const medicineLabel = ({ name, dosage }) => {
   const dose = (dosage || "").trim();
@@ -196,8 +202,7 @@ const sendPush = async (saved) => {
         body: body(n.data),
         sound: "default",
         priority: "high",
-        // The louder "sos" channel is made by app versions that know SOS; on others Android uses its default one.
-        channelId: n.type === "SOS" ? "sos" : "family",
+        channelId: PUSH_CHANNEL[n.type] || "family",
         data: {
           id: n._id.toString(),
           ...(PUSH_TYPE[n.type] || { type: n.type }),

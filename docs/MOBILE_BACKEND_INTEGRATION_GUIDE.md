@@ -387,7 +387,7 @@ All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (t
 | `POST` | `/api/notifications/devices` | `{ token, language: "en" \| "hi" }` (Expo push token; call on every app start) | `{ success: true }` |
 | `DELETE` | `/api/notifications/devices` | `{ token }` (on log out) | `{ success: true }` |
 
-Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family`. Push text never contains readings, note text, task titles or medicine names. A `DOSE_MISSED` push has `data.type` `"MEDICINE"` (opens Medicines, also in older apps). So has a `STOCK_LOW` push, with `data.screen` `"shopping"`. A `VISIT_SOON` push has `data.visitId`.
+Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family` (`dose_missed` for `DOSE_MISSED`, `sos` for `SOS`). Push text never contains readings, note text, task titles or medicine names. A `DOSE_MISSED` push has `data.type` `"MEDICINE"` (opens Medicines, also in older apps). So has a `STOCK_LOW` push, with `data.screen` `"shopping"`. A `VISIT_SOON` push has `data.visitId`.
 
 ### 4.3 Care Circles & Onboarding (`/api/care-circles`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
