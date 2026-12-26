@@ -5,6 +5,7 @@ const User = require("../models/User");
 const { MEMBERSHIP_STATUS } = require("../constants/roles");
 const { createOnce } = require("../utils/phoneEntry.util");
 const { notifyChat } = require("../utils/notify.util");
+const { bumpChange } = require("../utils/changes.util");
 const { EVERYONE, chatKey } = ChatMessage;
 
 /** Text messages between the people of a care circle: one chat with everyone, and private ones. */
@@ -26,6 +27,37 @@ const show = (message) => ({
   sender: { id: message.sender?._id ?? null, name: message.sender?.name ?? null },
   createdAt: message.createdAt,
 });
+
+/** Moves my mark in a chat forward, never back. True when it really moved. */
+const moveMark = async (req, chat, marks) => {
+  const save = () =>
+    ChatRead.updateOne({ careCircle: req.careCircle._id, user: req.userId, chat }, { $max: marks }, { upsert: true });
+  // Two first marks at once can both try to create the record: the second try finds it.
+  const result = await save().catch((error) => (error.code === 11000 ? save() : Promise.reject(error)));
+  return result.modifiedCount + result.upsertedCount > 0;
+};
+
+/**
+ * The ticks on my messages: SENT, DELIVERED (their app has it) or SEEN.
+ * In the group a tick counts only when it is true for everybody who was there when it was written.
+ */
+const ticksFor = async (req, other) => {
+  const [marks, members] = await Promise.all([
+    ChatRead.find({ careCircle: req.careCircle._id, chat: chatKey(req.userId, other), user: { $ne: req.userId } }).lean(),
+    other === EVERYONE
+      ? CareCircleMember.find({ careCircle: req.careCircle._id, membershipStatus: MEMBERSHIP_STATUS.ACTIVE, user: { $ne: req.userId } })
+          .select("user joinedAt")
+          .lean()
+      : [{ user: other, joinedAt: 0 }],
+  ]);
+  const byUser = new Map(marks.map((m) => [String(m.user), m]));
+  return (at) => {
+    const readers = members.filter((m) => m.joinedAt <= at).map((m) => byUser.get(String(m.user)));
+    if (!readers.length) return "SENT";
+    if (readers.every((m) => m?.readAt >= at)) return "SEEN";
+    return readers.every((m) => m?.readAt >= at || m?.deliveredAt >= at) ? "DELIVERED" : "SENT";
+  };
+};
 
 const activeMembers = (circleId) =>
   CareCircleMember.find({ careCircle: circleId, membershipStatus: MEMBERSHIP_STATUS.ACTIVE })
@@ -53,16 +85,19 @@ const listChats = async (req, res, next) => {
       ...others.map(({ user, role }) => ({ with: String(user._id), user, role, active: true })),
       ...left.map((user) => ({ with: String(user._id), user, role: null, active: false })),
     ];
-    const readAt = new Map(reads.map((r) => [r.chat, r.readAt]));
+    const marks = new Map(reads.map((r) => [r.chat, r]));
     const full = await Promise.all(
       chats.map(async ({ user, ...chat }) => {
         const mine = readable(req, chat.with);
-        const seen = readAt.get(mine.chat);
+        const { readAt: seen, deliveredAt } = marks.get(mine.chat) ?? {};
         const [last, unread] = await Promise.all([
           ChatMessage.findOne(mine).sort({ createdAt: -1, _id: -1 }).populate("sender", "name").lean(),
           ChatMessage.countDocuments({ $and: [mine, { sender: { $ne: req.userId } }, seen ? { createdAt: { $gt: seen } } : {}] }, { limit: MAX_UNREAD }),
         ]);
+        // Now it is on this phone: the writers get their second tick.
+        const arrived = unread > 0 && !(deliveredAt >= last.createdAt) && (await moveMark(req, mine.chat, { deliveredAt: last.createdAt }));
         return {
+          arrived,
           ...chat,
           name: user?.name ?? null,
           profilePhoto: user?.profilePhoto ?? null,
@@ -71,7 +106,8 @@ const listChats = async (req, res, next) => {
         };
       })
     );
-    const [everyone, ...people] = full;
+    if (full.some((c) => c.arrived)) await bumpChange(req.careCircle._id, "chat");
+    const [everyone, ...people] = full.map(({ arrived, ...c }) => c);
     const time = (c) => c.lastMessage?.createdAt.getTime() ?? 0;
     people.sort((a, b) => time(b) - time(a) || (a.name || "").localeCompare(b.name || ""));
 
@@ -91,12 +127,20 @@ const listMessages = async (req, res, next) => {
       if (!from) return res.json({ success: true, data: { messages: [], hasMore: false } });
       parts.push({ $or: [{ createdAt: { $lt: from.createdAt } }, { createdAt: from.createdAt, _id: { $lt: from._id } }] });
     }
-    const found = await ChatMessage.find({ $and: parts })
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(PAGE + 1)
-      .populate("sender", "name")
-      .lean();
-    return res.json({ success: true, data: { messages: found.slice(0, PAGE).map(show), hasMore: found.length > PAGE } });
+    const [found, tick] = await Promise.all([
+      ChatMessage.find({ $and: parts })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(PAGE + 1)
+        .populate("sender", "name")
+        .lean(),
+      ticksFor(req, req.params.with),
+    ]);
+    const messages = found.slice(0, PAGE).map((m) => ({
+      ...show(m),
+      // Only the writer is told whether it was seen.
+      ...(String(m.sender?._id) === String(req.userId) && { status: tick(m.createdAt) }),
+    }));
+    return res.json({ success: true, data: { messages, hasMore: found.length > PAGE } });
   } catch (error) {
     return next(error);
   }
@@ -137,19 +181,10 @@ const sendMessage = async (req, res, next) => {
 /** POST /chat/:with/read  Body: { lastId }: I have seen everything up to this message. Never goes back. */
 const markRead = async (req, res, next) => {
   try {
-    res.locals.nothingNew = true; // only my own unread number changes: other phones have nothing to load
     const mine = readable(req, req.params.with);
     const last = await ChatMessage.findOne({ $and: [mine, { _id: req.body.lastId }] }).select("createdAt").lean();
-    if (last) {
-      const save = () =>
-        ChatRead.updateOne(
-          { careCircle: req.careCircle._id, user: req.userId, chat: mine.chat },
-          { $max: { readAt: last.createdAt } },
-          { upsert: true }
-        );
-      // Two first reads at once can both try to create the record: the second try finds it.
-      await save().catch((error) => (error.code === 11000 ? save() : Promise.reject(error)));
-    }
+    const moved = !!last && (await moveMark(req, mine.chat, { readAt: last.createdAt, deliveredAt: last.createdAt }));
+    res.locals.nothingNew = !moved; // the writers' ticks change only when the mark moved
     return res.json({ success: true, data: { read: !!last } });
   } catch (error) {
     return next(error);

@@ -116,7 +116,11 @@ async function run() {
     await must("POST", `${c}/chat/${asha.id}/read`, doctor.token, { lastId: secret });
     list = await chats(doctor);
     check(list.unreadCount === 1 && list.chats.find((x) => x.with === asha.id).unread === 0, "Reading one chat leaves the other unread", list);
-    check((await changes()) === now, "Reading does not make other phones load anything");
+    check((await changes()) > now, "Reading tells the writer's phone to load the new ticks");
+    const quiet = await changes();
+    await must("POST", `${c}/chat/${asha.id}/read`, doctor.token, { lastId: secret });
+    await chats(doctor);
+    check((await changes()) === quiet, "Reading or loading the same again makes no phone load anything");
     const newer = (await say(ravi, "all", "Good to hear")).data.message;
     await must("POST", `${c}/chat/all/read`, doctor.token, { lastId: newer.id });
     await must("POST", `${c}/chat/all/read`, doctor.token, { lastId: first.id });
@@ -125,6 +129,29 @@ async function run() {
     check((await chats(doctor)).unreadCount === 1, "A new message is unread again");
     const both = await Promise.all([1, 2].map(() => call("POST", `${c}/chat/all/read`, ravi.token, { lastId: newer.id })));
     check(both.every((x) => x.status === 200), "Two first reads at the same moment both work", both);
+
+    // Ticks
+    const tick = async (p, other, messageId) => (await messages(p, other)).messages.find((m) => m.id === messageId).status;
+    const t1 = (await say(asha, ravi.id, "One")).data.message.id;
+    check((await tick(asha, ravi.id, t1)) === "SENT", "One tick: sent");
+    const beforeLoad = await changes();
+    await chats(ravi);
+    check((await tick(asha, ravi.id, t1)) === "DELIVERED" && (await changes()) > beforeLoad, "Two ticks when their app has loaded it");
+    check((await chats(ravi)).chats.find((x) => x.with === asha.id).unread === 1, "Loading it does not count as reading it");
+    await must("POST", `${c}/chat/${asha.id}/read`, ravi.token, { lastId: t1 });
+    check((await tick(asha, ravi.id, t1)) === "SEEN", "Coloured ticks when they opened the chat");
+    check((await tick(ravi, asha.id, t1)) === undefined, "Only the writer gets the ticks");
+    const t2 = (await say(asha, ravi.id, "Two")).data.message.id;
+    check((await tick(asha, ravi.id, t2)) === "SENT" && (await tick(asha, ravi.id, t1)) === "SEEN", "The next message starts at one tick");
+    const g = (await say(asha, "all", "To both")).data.message.id;
+    await chats(ravi);
+    check((await tick(asha, "all", g)) === "SENT", "Group: one tick until it reached everybody");
+    await chats(doctor);
+    check((await tick(asha, "all", g)) === "DELIVERED", "Group: two ticks when everybody has it");
+    await must("POST", `${c}/chat/all/read`, ravi.token, { lastId: g });
+    check((await tick(asha, "all", g)) === "DELIVERED", "Group: not coloured while somebody has not seen it");
+    await must("POST", `${c}/chat/all/read`, doctor.token, { lastId: g });
+    check((await tick(asha, "all", g)) === "SEEN", "Group: coloured when everybody has seen it");
 
     // Sent again after a lost reply
     takePushes();
@@ -156,7 +183,7 @@ async function run() {
       page = await messages(asha, ravi.id, seen.at(-1)?.id);
       seen.push(...page.messages);
     } while (page.hasMore && seen.length < 200);
-    check(seen.length === 66 && new Set(seen.map((m) => m.id)).size === 66, "All pages together: every message once", seen.length);
+    check(seen.length === 68 && new Set(seen.map((m) => m.id)).size === 68, "All pages together: every message once", seen.length);
     check(seen.every((m, i) => !i || m.createdAt <= seen[i - 1].createdAt), "Newest first");
 
     // Somebody new
@@ -164,6 +191,7 @@ async function run() {
     check((await messages(meena, "all")).messages.length === 0 && (await chats(meena)).unreadCount === 0, "Somebody new does not see what was written before");
     await say(asha, "all", "Welcome Meena");
     check((await messages(meena, "all")).messages.length === 1, "But everything from now on");
+    check((await tick(asha, "all", g)) === "SEEN", "Somebody new does not take away the ticks of older messages");
 
     // Somebody leaves
     const members = (await must("GET", c, asha.token)).members;

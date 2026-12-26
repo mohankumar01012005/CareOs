@@ -532,10 +532,11 @@ Text messages. `:with` is `all` (everyone in the care circle) or the user id of 
 | Method | Path | Body / query | Result |
 |---|---|---|---|
 | `GET` | `/` | – | `data: { chats, unreadCount }`. `chats[]`: `with, name, profilePhoto, role, active, lastMessage, unread`; `all` first (`name: null`), then people, newest chat first. Somebody who left stays with `active: false` when there are messages |
-| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, sender { id, name }, createdAt` |
+| `GET` | `/:with/messages` | `?before=<message id>` | `data: { messages, hasMore }`, newest first, 30 at a time. `messages[]`: `id, text, sender { id, name }, createdAt`, and on my own messages `status`: `SENT`, `DELIVERED` (their app has loaded it), `SEEN`. In the group: true for everybody who was a member when it was written |
 | `POST` | `/:with/messages` | `{ text (1–2000), id? }` | 201 `data: { message }`; 200 when this `id` is already saved. 404 `MEMBER_NOT_FOUND` for somebody who is not an active member |
-| `POST` | `/:with/read` | `{ lastId }` | Everything up to this message is read. Does not change the `chat` number in 4.9.2 |
+| `POST` | `/:with/read` | `{ lastId }` | Everything up to this message is read. Changes the `chat` number in 4.9.2 only when the mark moved, so the writer's ticks change |
 
+- `GET /` also marks new messages as delivered to this person.
 - Messages to everyone are shown from the time the person joined (again) onwards.
 - The others get a push `CHAT_MESSAGE` with `data: { circleId, chatId }` (`all`, or the user id of the sender). It never has the message in it, and there is no entry in `/api/notifications`.
 - Messages are stored like other care data, not end-to-end encrypted. They stay when somebody deletes their account ("Deleted user") and are deleted with the care circle.
