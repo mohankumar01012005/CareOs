@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER", "VISIT_REQUEST", "VISIT_REPLY"];
+const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER", "VISIT_REQUEST", "VISIT_REPLY", "MEDICINE_CHANGED"];
 const KEEP_DAYS = 30;
 
 /**
@@ -24,6 +24,8 @@ const notificationSchema = new mongoose.Schema(
       severity: { type: String, default: null },
       role: { type: String, default: null },
       medicines: { type: String, default: null },
+      medicineId: { type: String, default: null },
+      change: { type: String, enum: ["ADDED", "CHANGED", "STOPPED", null], default: null }, // MEDICINE_CHANGED
       time: { type: String, default: null }, // "HH:MM"
       visitId: { type: String, default: null },
       date: { type: String, default: null }, // "YYYY-MM-DD"

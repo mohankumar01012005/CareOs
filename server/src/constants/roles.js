@@ -150,10 +150,15 @@ const FOOD_TIMINGS = Object.freeze([
   "no_restriction",
 ]);
 
+/** Who may change the patient's own details: the caretakers and the patient. */
+const PATIENT_EDITOR_ROLES = Object.freeze([...CARETAKER_ROLES, CAREOS_ROLES.CARE_RECEIVER]);
+
+/** The patient too: alone at a hospital they save what the doctor gave. The caretakers get a message (medication.controller). */
 const MEDICATION_MANAGER_ROLES = Object.freeze([
   CAREOS_ROLES.MAIN_CARETAKER,
   CAREOS_ROLES.SUB_CARETAKER,
   CAREOS_ROLES.PAID_DOCTOR,
+  CAREOS_ROLES.CARE_RECEIVER,
 ]);
 
 const TASK_STATUS = Object.freeze({
@@ -415,6 +420,7 @@ module.exports = {
   CAREOS_ROLES,
   ALL_ROLES,
   CARETAKER_ROLES,
+  PATIENT_EDITOR_ROLES,
   CLINICAL_ROLES,
   FAMILY_ROLES,
   CIRCLE_STATUS,

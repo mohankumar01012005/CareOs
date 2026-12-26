@@ -40,7 +40,7 @@ router.use(
 /**
  * @route   POST /api/care-circles/:circleId/medications
  * @desc    Create a new medication / prescription regimen
- * @access  Private (Caretakers & Doctors)
+ * @access  Private (Caretakers, Doctors & the patient)
  */
 router.post(
   "/",
@@ -106,7 +106,7 @@ router.get(
 /**
  * @route   PATCH /api/care-circles/:circleId/medications/:medicationId
  * @desc    Update medication configuration, dosage, instructions, or status
- * @access  Private (Caretakers & Doctors)
+ * @access  Private (Caretakers, Doctors & the patient)
  */
 router.patch(
   "/:medicationId",
@@ -120,7 +120,7 @@ router.patch(
 /**
  * @route   DELETE /api/care-circles/:circleId/medications/:medicationId
  * @desc    Discontinue a medication
- * @access  Private (Caretakers & Doctors)
+ * @access  Private (Caretakers, Doctors & the patient)
  */
 router.delete(
   "/:medicationId",
@@ -158,7 +158,7 @@ router.get(
 /**
  * @route   PATCH /api/care-circles/:circleId/medications/:medicationId/refill
  * @desc    Refill medication stock quantity
- * @access  Private (Caretakers & Doctors)
+ * @access  Private (Caretakers, Doctors & the patient)
  */
 router.patch(
   "/:medicationId/refill",
@@ -172,7 +172,7 @@ router.patch(
 /**
  * @route   POST | DELETE /api/care-circles/:circleId/medications/:medicationId/photo
  * @desc    Photo of the strip or bottle (multipart: file, at most 300 KB), or remove it
- * @access  Private (Caretakers & Doctors)
+ * @access  Private (Caretakers, Doctors & the patient)
  */
 router.post(
   "/:medicationId/photo",

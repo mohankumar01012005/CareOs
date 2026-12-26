@@ -28,7 +28,7 @@ const {
   updateMemberRoleValidationRules,
 } = require("../validators/careCircle.validator");
 const { getChanges, trackChanges } = require("../utils/changes.util");
-const { CARETAKER_ROLES, CAREOS_ROLES } = require("../constants/roles");
+const { PATIENT_EDITOR_ROLES, CAREOS_ROLES } = require("../constants/roles");
 const {
   createInvitationValidationRules,
   invitationIdParamValidationRules,
@@ -87,7 +87,7 @@ router.get(
 /**
  * @route   PATCH /api/care-circles/:circleId
  * @desc    Update the circle name and/or the care recipient (patient) details, incl. emergency contact
- * @access  Private (Main Caretaker or Sub Caretaker)
+ * @access  Private (Main Caretaker, Sub Caretaker or the patient)
  */
 router.patch(
   "/:circleId",
@@ -96,7 +96,7 @@ router.patch(
   updateCareCircleValidationRules,
   validate,
   verifyCircleMembership,
-  requireCircleRole(CARETAKER_ROLES),
+  requireCircleRole(PATIENT_EDITOR_ROLES),
   careCircleController.updateCareCircle
 );
 

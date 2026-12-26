@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
-import { canManageMedications, ROLES, canSetClinicalBaselines } from '../../constants/roles';
+import { canSetClinicalBaselines } from '../../constants/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { useCareCircle } from '../../hooks/useCareCircle';
 import { useToast } from '../../hooks/useToast';
@@ -64,8 +64,7 @@ export function HealthPage() {
   }, [load]);
   useWhenChanged(['health'], load);
 
-  const canRecord = activeRole !== ROLES.CARE_RECEIVER;
-  const canChange = (item) => canRecord && (canManageMedications(activeRole) || idOf(item.recordedBy) === idOf(user));
+  const canChange = (item) => (canSetClinicalBaselines(activeRole) || idOf(item.recordedBy) === idOf(user));
   const act = async (work, message) => {
     try {
       await work();
@@ -92,16 +91,12 @@ export function HealthPage() {
           <Button variant="outline" size="lg" icon="summarize" onClick={() => setDialog('brief')}>
             Doctor's Brief
           </Button>
-          {canRecord && (
-            <>
-              <Button variant="outline" size="lg" icon="sick" onClick={() => setDialog('symptom')}>
-                Add symptom
-              </Button>
-              <Button size="lg" icon="add" onClick={() => setDialog('reading')}>
-                Record reading
-              </Button>
-            </>
-          )}
+          <Button variant="outline" size="lg" icon="sick" onClick={() => setDialog('symptom')}>
+            Add symptom
+          </Button>
+          <Button size="lg" icon="add" onClick={() => setDialog('reading')}>
+            Record reading
+          </Button>
         </div>
       </div>
 

@@ -10,9 +10,9 @@ const { MAX_ITEMS } = require("../validators/doctorVisit.validator");
 
 /** Doctor visits: plan (date, what to carry, what to ask), then what the doctor said. */
 
-const { MAIN_CARETAKER, SUB_CARETAKER, FAMILY_MEMBER, PAID_CARETAKER, PAID_DOCTOR } = CAREOS_ROLES;
-/** Plan, change or cancel a visit. */
-const VISIT_PLANNER_ROLES = [MAIN_CARETAKER, SUB_CARETAKER, FAMILY_MEMBER];
+const { MAIN_CARETAKER, SUB_CARETAKER, FAMILY_MEMBER, CARE_RECEIVER, PAID_CARETAKER, PAID_DOCTOR } = CAREOS_ROLES;
+/** Plan, change or cancel a visit. The patient may go alone. */
+const VISIT_PLANNER_ROLES = [MAIN_CARETAKER, SUB_CARETAKER, FAMILY_MEMBER, CARE_RECEIVER];
 /** Tick things off, add a question, and write down what the doctor said: whoever goes along. */
 const VISIT_HELPER_ROLES = [...VISIT_PLANNER_ROLES, PAID_CARETAKER, PAID_DOCTOR];
 

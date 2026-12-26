@@ -32,6 +32,10 @@ export function describeNotification({ type, data = {} }) {
         icon: 'medication',
         path: '/medicines',
       };
+    case 'MEDICINE_CHANGED': {
+      const did = { ADDED: 'added', STOPPED: 'stopped' }[data.change] || 'changed';
+      return { title: `${who} ${did} a medicine`, detail: data.medicines, icon: 'medication', path: '/medicines' };
+    }
     case 'STOCK_LOW':
       return {
         title: `${patient}'s medicines need to be bought soon`,

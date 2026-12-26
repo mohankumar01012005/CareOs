@@ -101,7 +101,7 @@ async function run() {
     check(r.status === 201, "Family can plan a visit too", r);
     const second = r.data.visit;
 
-    for (const [who, p] of [["helper", helper], ["doctor", doctor], ["patient", patient]])
+    for (const [who, p] of [["helper", helper], ["doctor", doctor]])
       check((await call("POST", visits, p.token, { ...plan, id: undefined })).status === 403, `A ${who} cannot plan a visit`);
     for (const [name, change] of [
       ["no name", { doctorName: " " }],
@@ -136,7 +136,7 @@ async function run() {
     visit = (await must("GET", route, main)).visit;
     check(visit.carry.every((c) => c.done) && visit.questions[0].done, "Three people tick at the same moment: all are kept", visit);
     check(visit.editVersion === 0, "Ticking does not disturb somebody who is editing");
-    check((await call("PATCH", `${route}/items/${carry0._id}`, patient.token, { done: false })).status === 403, "The patient cannot change it");
+    check((await call("PATCH", `${route}/items/${carry0._id}`, patient.token, { done: true })).status === 200, "The patient ticks too");
     r = await call("PATCH", `${route}/items/${carry0._id}`, main, { done: "maybe" });
     check(r.status === 400, "A strange tick is refused", r);
     const question = { text: "Is this swelling normal?", id: "b".repeat(24) };
@@ -156,8 +156,8 @@ async function run() {
     // Reminders
     r = await runDoctorVisits(at("2027-03-09", "18:00"));
     let sent = takePushes();
-    check(r.visits === 1 && sent.map((m) => m.to).sort().join() === ["ExponentPushToken[main]", family.device, helper.device].sort().join(),
-      "Evening before: caretaker, family and helper are reminded", [r, sent]);
+    check(r.visits === 1 && sent.map((m) => m.to).sort().join() === ["ExponentPushToken[main]", family.device, helper.device, patient.device].sort().join(),
+      "Evening before: caretaker, family, helper and patient are reminded, not the doctor", [r, sent]);
     const english = sent.find((m) => m.to === family.device);
     check(english.body === "Ramesh has a doctor visit tomorrow at 11:00 AM. See what to take with you.", "English text", english);
     check(sent.find((m) => m.to === "ExponentPushToken[main]").body.startsWith("Ramesh को कल 11:00 AM पर"), "Hindi text", sent);
@@ -166,12 +166,12 @@ async function run() {
     r = await runDoctorVisits(at("2027-03-09", "18:15"));
     check(r.people === 0, "Not reminded twice", r);
     r = await runDoctorVisits(at(DAY, "07:00"));
-    check(r.people === 3 && takePushes().some((m) => m.body.includes("doctor visit today at 11:00 AM")), "In the morning: today", r);
+    check(r.people === 4 && takePushes().some((m) => m.body.includes("doctor visit today at 11:00 AM")), "In the morning: today", r);
     r = await runDoctorVisits(at(DAY, "11:30"));
     check(r.people === 0, "Nothing when the time has passed", r);
     await must("PATCH", route, main, { date: "2027-03-12" });
     r = await runDoctorVisits(at("2027-03-11", "18:00"));
-    check(r.people === 3, "Moved to another day: reminded again", r);
+    check(r.people === 4, "Moved to another day: reminded again", r);
     const entry = (await must("GET", "/notifications?all=1", main)).notifications[0];
     check(entry.type === "VISIT_SOON" && entry.data.actorName === "Dr. Verma" && entry.data.date === "2027-03-12", "The list in the app has the doctor and the day", entry);
 

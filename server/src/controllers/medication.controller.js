@@ -2,12 +2,32 @@ const Medication = require("../models/Medication");
 const DoseLog = require("../models/DoseLog");
 const { timeFromPhone } = require("../utils/phoneEntry.util");
 const {
+  CAREOS_ROLES,
   MEDICATION_STATUS,
   DOSE_STATUS,
   TIME_SLOTS,
 } = require("../constants/roles");
 const { claimEdit } = require("../utils/changes.util");
 const { contains } = require("../utils/search.util");
+const { medicineLabel, notifyCaretakers } = require("../utils/notify.util");
+
+/** The patient may change their own medicines; the caretakers are told, so a mistake is seen. */
+const tellCaretakers = async (req, medication, change) => {
+  if (req.circleMembership.role !== CAREOS_ROLES.CARE_RECEIVER) return;
+  await notifyCaretakers({
+    careCircle: req.careCircle,
+    actor: req.user,
+    type: "MEDICINE_CHANGED",
+    data: { medicineId: medication._id.toString(), medicines: medicineLabel(medication), change },
+  });
+};
+
+/** What matters for taking the medicine. Counting or buying tablets is not a change worth a message. */
+const regimen = (m) =>
+  JSON.stringify([
+    m.name, m.dosage, m.form, m.frequency, m.foodTiming, m.instructions || "", m.startDate, m.endDate,
+    (m.schedule || []).map((s) => [s.slot, s.time || null, s.doseQuantity]),
+  ]);
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -64,6 +84,7 @@ const createMedication = async (req, res, next) => {
     });
 
     await medication.save();
+    await tellCaretakers(req, medication, "ADDED");
 
     res.status(201).json({
       success: true,
@@ -193,6 +214,7 @@ const updateMedication = async (req, res, next) => {
       });
     }
 
+    const before = { status: medication.status, regimen: regimen(medication) };
     const updatableFields = [
       "name",
       "genericName",
@@ -226,6 +248,9 @@ const updateMedication = async (req, res, next) => {
 
     await claimEdit(medication, req.body.editVersion);
     await medication.save();
+    const stopped = before.status === MEDICATION_STATUS.ACTIVE && medication.status !== before.status;
+    if (stopped) await tellCaretakers(req, medication, "STOPPED");
+    else if (medication.status !== before.status || regimen(medication) !== before.regimen) await tellCaretakers(req, medication, "CHANGED");
 
     res.json({
       success: true,
@@ -259,8 +284,10 @@ const deleteMedication = async (req, res, next) => {
       });
     }
 
+    const wasStopped = medication.status === MEDICATION_STATUS.DISCONTINUED;
     medication.status = MEDICATION_STATUS.DISCONTINUED;
     await medication.save();
+    if (!wasStopped) await tellCaretakers(req, medication, "STOPPED");
 
     res.json({
       success: true,

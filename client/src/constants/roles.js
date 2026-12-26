@@ -60,13 +60,13 @@ export const canManageCircle = (role) => role === ROLES.MAIN_CARETAKER;
 export const canInviteMembers = (role) => role === ROLES.MAIN_CARETAKER;
 
 export const canManageMedications = (role) =>
-  [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_DOCTOR].includes(role);
+  [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_DOCTOR, ROLES.CARE_RECEIVER].includes(role);
 
 export const canSetClinicalBaselines = (role) =>
   [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_DOCTOR].includes(role);
 
 export const canManageTasks = (role) =>
-  [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_CARETAKER].includes(role);
+  [ROLES.MAIN_CARETAKER, ROLES.SUB_CARETAKER, ROLES.PAID_CARETAKER, ROLES.CARE_RECEIVER].includes(role);
 
 export const canViewDocuments = (_role) => true; // All active circle members can access vault subject to privacy level
 
@@ -110,7 +110,7 @@ export const ROLE_DESCRIPTIONS = {
   [ROLES.MAIN_CARETAKER]: 'Primary family administrator with full access to manage circle members, invitations, baseline vitals, and care workflows.',
   [ROLES.SUB_CARETAKER]: 'Co-caretaker who can manage medications, tasks, care notes, and shift handovers.',
   [ROLES.FAMILY_MEMBER]: 'Family relative with access to view daily care routines, log doses taken, view documents, and add care notes.',
-  [ROLES.CARE_RECEIVER]: 'Patient / care recipient with access to their own daily medication schedule and health timeline.',
+  [ROLES.CARE_RECEIVER]: 'The patient. Can manage their own medicines, doctor visits, readings, notes and documents; the main caretakers are told when medicines change.',
   [ROLES.PAID_DOCTOR]: 'Licensed medical practitioner who can prescribe medications, set clinical baseline vitals, and access medical records.',
   [ROLES.PAID_CARETAKER]: 'Professional hired nurse / aide who can manage daily tasks, record medication doses, and log shift handovers.',
 };

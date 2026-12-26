@@ -24,6 +24,15 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS is over", (d) => `${d.actorName} marked the SOS in ${d.patientName}'s family as over.`],
     DOSE_MISSED: ["Medicine not marked as given", (d) => `${d.patientName}'s ${formatClock(d.time)} medicine is not marked as given yet. Please check.`],
     STOCK_LOW: ["Medicine is finishing", (d) => `Some of ${d.patientName}'s medicines need to be bought soon. Open CareOS to see the list.`],
+    MEDICINE_CHANGED: [
+      "Medicine list changed",
+      (d) =>
+        ({
+          ADDED: `${d.actorName} added a medicine. Please check it in CareOS.`,
+          CHANGED: `${d.actorName} changed a medicine. Please check it in CareOS.`,
+          STOPPED: `${d.actorName} stopped a medicine. Please check it in CareOS.`,
+        })[d.change],
+    ],
     VISIT_SOON: [
       "Doctor visit",
       (d) => `${d.patientName} has a doctor visit ${d.when === "TODAY" ? "today" : "tomorrow"}${d.time ? ` at ${formatClock(d.time)}` : ""}. See what to take with you.`,
@@ -54,6 +63,15 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ख़त्म हुआ", (d) => `${d.actorName} ने ${d.patientName} के परिवार का SOS ख़त्म किया।`],
     DOSE_MISSED: ["दवा दी गई या नहीं?", (d) => `${d.patientName} की ${formatClock(d.time)} की दवा अभी तक "दी गई" नहीं की गई है। कृपया देखें।`],
     STOCK_LOW: ["दवाई ख़त्म होने वाली है", (d) => `${d.patientName} की कुछ दवाइयाँ जल्दी ख़रीदनी हैं। सूची देखने के लिए CareOS खोलें।`],
+    MEDICINE_CHANGED: [
+      "दवाइयों की सूची बदली",
+      (d) =>
+        ({
+          ADDED: `${d.actorName} ने एक दवाई जोड़ी है। कृपया CareOS में देखें।`,
+          CHANGED: `${d.actorName} ने एक दवाई बदली है। कृपया CareOS में देखें।`,
+          STOPPED: `${d.actorName} ने एक दवाई बंद की है। कृपया CareOS में देखें।`,
+        })[d.change],
+    ],
     VISIT_SOON: [
       "डॉक्टर के पास जाना है",
       (d) => `${d.patientName} को ${d.when === "TODAY" ? "आज" : "कल"}${d.time ? ` ${formatClock(d.time)} पर` : ""} डॉक्टर के पास जाना है। देखें कि साथ क्या ले जाना है।`,
@@ -84,6 +102,15 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ముగిసింది", (d) => `${d.patientName} కుటుంబంలోని SOS ముగిసిందని ${d.actorName} చెప్పారు.`],
     DOSE_MISSED: ["మందు ఇచ్చినట్టు గుర్తించలేదు", (d) => `${d.patientName} ${formatClock(d.time)} మందు ఇచ్చినట్టు ఇంకా గుర్తించలేదు. దయచేసి చూడండి.`],
     STOCK_LOW: ["మందులు అయిపోతున్నాయి", (d) => `${d.patientName} మందులు కొన్ని త్వరలో కొనాలి. జాబితా కోసం CareOS తెరవండి.`],
+    MEDICINE_CHANGED: [
+      "మందుల జాబితా మారింది",
+      (d) =>
+        ({
+          ADDED: `${d.actorName} ఒక మందు చేర్చారు. దయచేసి CareOS లో చూడండి.`,
+          CHANGED: `${d.actorName} ఒక మందు మార్చారు. దయచేసి CareOS లో చూడండి.`,
+          STOPPED: `${d.actorName} ఒక మందు ఆపారు. దయచేసి CareOS లో చూడండి.`,
+        })[d.change],
+    ],
     VISIT_SOON: [
       "డాక్టర్ విజిట్",
       (d) => `${d.patientName} కు ${d.when === "TODAY" ? "ఈరోజు" : "రేపు"}${d.time ? ` ${formatClock(d.time)}కు` : ""} డాక్టర్ విజిట్ ఉంది. ఏమి తీసుకెళ్ళాలో చూడండి.`,
@@ -114,6 +141,15 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS முடிந்தது", (d) => `${d.patientName} குடும்பத்தின் SOS முடிந்தது என்று ${d.actorName} குறித்தார்.`],
     DOSE_MISSED: ["மருந்து கொடுத்ததாகக் குறிக்கப்படவில்லை", (d) => `${d.patientName} இன் ${formatClock(d.time)} மருந்து கொடுத்ததாக இன்னும் குறிக்கப்படவில்லை. பார்க்கவும்.`],
     STOCK_LOW: ["மருந்து தீர்ந்துகொண்டிருக்கிறது", (d) => `${d.patientName} இன் சில மருந்துகளை விரைவில் வாங்க வேண்டும். பட்டியலுக்கு CareOS திறக்கவும்.`],
+    MEDICINE_CHANGED: [
+      "மருந்துப் பட்டியல் மாறியது",
+      (d) =>
+        ({
+          ADDED: `${d.actorName} ஒரு மருந்தைச் சேர்த்தார். CareOS இல் பார்க்கவும்.`,
+          CHANGED: `${d.actorName} ஒரு மருந்தை மாற்றினார். CareOS இல் பார்க்கவும்.`,
+          STOPPED: `${d.actorName} ஒரு மருந்தை நிறுத்தினார். CareOS இல் பார்க்கவும்.`,
+        })[d.change],
+    ],
     VISIT_SOON: [
       "டாக்டர் சந்திப்பு",
       (d) => `${d.patientName} க்கு ${d.when === "TODAY" ? "இன்று" : "நாளை"}${d.time ? ` ${formatClock(d.time)} மணிக்கு` : ""} டாக்டர் சந்திப்பு உள்ளது. எதை எடுத்துச் செல்வது என்று பார்க்கவும்.`,
@@ -144,6 +180,15 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ಮುಗಿದಿದೆ", (d) => `${d.patientName} ಕುಟುಂಬದ SOS ಮುಗಿದಿದೆ ಎಂದು ${d.actorName} ತಿಳಿಸಿದ್ದಾರೆ.`],
     DOSE_MISSED: ["ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಗುರುತಿಸಿಲ್ಲ", (d) => `${d.patientName} ಅವರ ${formatClock(d.time)} ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಇನ್ನೂ ಗುರುತಿಸಿಲ್ಲ. ದಯವಿಟ್ಟು ನೋಡಿ.`],
     STOCK_LOW: ["ಔಷಧಿ ಮುಗಿಯುತ್ತಿದೆ", (d) => `${d.patientName} ಅವರ ಕೆಲವು ಔಷಧಿಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಖರೀದಿಸಬೇಕು. ಪಟ್ಟಿಗಾಗಿ CareOS ತೆರೆಯಿರಿ.`],
+    MEDICINE_CHANGED: [
+      "ಔಷಧಿ ಪಟ್ಟಿ ಬದಲಾಗಿದೆ",
+      (d) =>
+        ({
+          ADDED: `${d.actorName} ಒಂದು ಔಷಧಿ ಸೇರಿಸಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ನೋಡಿ.`,
+          CHANGED: `${d.actorName} ಒಂದು ಔಷಧಿ ಬದಲಾಯಿಸಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ನೋಡಿ.`,
+          STOPPED: `${d.actorName} ಒಂದು ಔಷಧಿ ನಿಲ್ಲಿಸಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ನೋಡಿ.`,
+        })[d.change],
+    ],
     VISIT_SOON: [
       "ಡಾಕ್ಟರ್ ಭೇಟಿ",
       (d) => `${d.patientName} ಅವರಿಗೆ ${d.when === "TODAY" ? "ಇಂದು" : "ನಾಳೆ"}${d.time ? ` ${formatClock(d.time)} ಕ್ಕೆ` : ""} ಡಾಕ್ಟರ್ ಭೇಟಿ ಇದೆ. ಏನು ತೆಗೆದುಕೊಂಡು ಹೋಗಬೇಕು ಎಂದು ನೋಡಿ.`,
@@ -173,7 +218,7 @@ function visitAt(d, language) {
 }
 
 /** Apps older than these types open the Medicines screen; newer ones go by `screen`. */
-const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDICINE", screen: "shopping" } };
+const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDICINE", screen: "shopping" }, MEDICINE_CHANGED: { type: "MEDICINE", screen: "medicine" } };
 
 /**
  * Android channels with their own sound and vibration, made by the app. Versions that do not have one use their default.
@@ -210,6 +255,7 @@ const sendPush = async (saved) => {
           ...(n.data.taskId && { taskId: n.data.taskId }),
           ...(n.data.sosId && { sosId: n.data.sosId }),
           ...(n.data.visitId && { visitId: n.data.visitId }),
+          ...(n.data.medicineId && { medicineId: n.data.medicineId }),
         },
       };
     });
@@ -260,14 +306,17 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
   }
 };
 
+/** Family, caretakers and helpers. */
+const CARERS = { $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR] };
+/** Doctor visits: the patient too, because they may go alone. */
+const CARERS_AND_PATIENT = { $ne: CAREOS_ROLES.PAID_DOCTOR };
+
 /**
- * For scheduled jobs: tells family, caretakers and helpers (not the patient or doctor) and returns how many people
+ * For scheduled jobs: tells `who` (not the patient or doctor, unless asked) and returns how many people
  * were told. Safe to repeat: each person gets one entry per `key`.
  */
-const notifyOnce = async ({ careCircle, type, key, data }) => {
-  const userIds = await activeMemberIds(careCircle._id, {
-    $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR],
-  });
+const notifyOnce = async ({ careCircle, type, key, data, who = CARERS }) => {
+  const userIds = await activeMemberIds(careCircle._id, who);
   const entries = userIds.map((user) => ({
     user,
     careCircle: careCircle._id,
@@ -299,6 +348,7 @@ const notifyVisitSoon = ({ careCircle, visit, when }) =>
   notifyOnce({
     careCircle,
     type: "VISIT_SOON",
+    who: CARERS_AND_PATIENT,
     key: `visit|${visit._id}|${visit.date}|${when}`,
     data: { visitId: visit._id.toString(), actorName: visit.doctorName, date: visit.date, time: visit.time, when },
   });
@@ -313,10 +363,10 @@ const notifyVisitRequest = ({ careCircle, actor, visit, cancelled = false }) =>
     data: { visitId: visit._id.toString(), date: visit.date, time: visit.time, answer: cancelled ? "CANCELLED" : null },
   });
 
-/** The doctor accepted, moved or cancelled: tell the family, caretakers and helpers (not the patient or other doctors). */
+/** The doctor accepted, moved or cancelled: tell the family, caretakers, helpers and the patient (not other doctors). */
 const notifyVisitReply = async ({ careCircle, actor, visit, answer }) => {
   try {
-    const userIds = await activeMemberIds(careCircle._id, { $nin: [CAREOS_ROLES.CARE_RECEIVER, CAREOS_ROLES.PAID_DOCTOR] });
+    const userIds = await activeMemberIds(careCircle._id, CARERS_AND_PATIENT);
     await notifyUsers({
       userIds,
       careCircle,

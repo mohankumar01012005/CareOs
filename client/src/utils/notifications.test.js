@@ -28,6 +28,12 @@ test('a doctor visit says the day, and the time only if there is one', () => {
   assert.equal(visit({ when: 'TOMORROW' }).title, 'Ramesh has a doctor visit tomorrow');
 });
 
+test('a medicine changed by the patient says what they did, and which one', () => {
+  const d = describeNotification({ type: 'MEDICINE_CHANGED', data: { actorName: 'Ramesh', change: 'STOPPED', medicines: 'Metformin 500mg' } });
+  assert.equal(d.title, 'Ramesh stopped a medicine');
+  assert.equal(d.detail, 'Metformin 500mg');
+});
+
 test('an unknown kind from a newer server is skipped, not a crash', () => {
   assert.equal(describeNotification({ type: 'SOMETHING_NEW' }), null);
 });
