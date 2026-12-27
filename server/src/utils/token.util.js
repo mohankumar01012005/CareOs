@@ -64,12 +64,25 @@ const RECEIVED_KEY = crypto.createHmac("sha256", JWT_ACCESS_SECRET).update("chat
 
 /**
  * Goes with the push of a chat message. The phone gives it back when the push arrives, also while the app is closed
- * and nobody is logged in there. It can only say "this person's phone got this chat up to this time".
+ * and nobody is logged in there. Alone it can only say "this person's phone got this chat up to this time".
  */
-const chatReceivedToken = ({ circleId, userId, chat, upTo }) =>
-  jwt.sign({ circleId: String(circleId), userId: String(userId), chat, upTo: upTo.getTime() }, RECEIVED_KEY, { expiresIn: "30d" });
+const chatReceivedToken = ({ circleId, userId, chat, chatId, messageId, upTo }) =>
+  jwt.sign({ circleId: String(circleId), userId: String(userId), chat, chatId, messageId: String(messageId), upTo: upTo.getTime() }, RECEIVED_KEY, { expiresIn: "30d" });
 
 const readChatReceivedToken = (token) => jwt.verify(token, RECEIVED_KEY, { algorithms: ["HS256"] });
+
+/**
+ * A phone gets this when it registers for push, and keeps it. Together with a slip it may read that one message for its
+ * notification and answer it. Pushes go through Expo and Google; this never does, so a push alone is not enough.
+ */
+const deviceKey = (pushToken, userId) => crypto.createHmac("sha256", JWT_ACCESS_SECRET).update(`push-device|${pushToken}|${userId}`).digest("hex");
+
+const isDeviceKey = (key, pushToken, userId) => {
+  if (typeof key !== "string" || typeof pushToken !== "string") return false;
+  const given = Buffer.from(key);
+  const right = Buffer.from(deviceKey(pushToken, userId));
+  return given.length === right.length && crypto.timingSafeEqual(given, right);
+};
 
 /**
  * Helper to calculate expiry date for refresh token storage.
@@ -115,6 +128,8 @@ const verifyGoogleState = (token) => {
 module.exports = {
   chatReceivedToken,
   readChatReceivedToken,
+  deviceKey,
+  isDeviceKey,
   generateGoogleState,
   verifyGoogleState,
   hashPhoneCode,

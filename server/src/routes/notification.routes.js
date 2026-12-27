@@ -2,7 +2,9 @@ const express = require("express");
 const router = express.Router();
 
 const controller = require("../controllers/notification.controller");
-const { markReceived } = require("../controllers/chat.controller");
+const { readSlip, markReceived, replyFromPhone, seenByReply, findReceivers, sendMessage } = require("../controllers/chat.controller");
+const { verifyCircleMembership } = require("../middleware/circleAuth.middleware");
+const { replyRules } = require("../validators/chat.validator");
 const { authenticate } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
 const {
@@ -11,8 +13,9 @@ const {
   removeDeviceRules,
 } = require("../validators/notification.validator");
 
-// Before the login check: the phone calls this by itself while the app is closed.
-router.post("/received", markReceived);
+// Before the login check: the phone calls these by itself while the app is closed. The push brings the permission.
+router.post("/received", readSlip, markReceived);
+router.post("/reply", readSlip, replyRules, validate, replyFromPhone, verifyCircleMembership, findReceivers, seenByReply, sendMessage);
 
 router.use(authenticate);
 

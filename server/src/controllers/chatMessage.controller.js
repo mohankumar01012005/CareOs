@@ -16,12 +16,12 @@ const gone = (res) => res.status(404).json({ success: false, message: "This mess
 module.exports = ({ readable, show, withDetails, readersOf }) => {
   const find = (req) => ChatMessage.findOne({ $and: [readable(req, req.params.with), { _id: req.params.messageId }] });
 
-  /** PATCH /chat/:with/messages/:messageId  Body: { starred? (only for me), pinned? (for everybody in this chat) } */
+  /** PATCH /chat/:with/messages/:messageId  Body: { starred? (only for me), pinned? (for everybody in this chat), reaction? (one of six, null takes mine away) } */
   const changeMessage = async (req, res, next) => {
     try {
       const message = await find(req).select("deletedAt pinnedAt").lean();
       if (!message || message.deletedAt) return gone(res);
-      const { starred, pinned } = req.body;
+      const { starred, pinned, reaction } = req.body;
       // `deletedAt: null`: somebody may delete it at this very moment.
       const still = { _id: message._id, deletedAt: null };
       if (starred !== undefined) await ChatMessage.updateOne(still, { [starred ? "$addToSet" : "$pull"]: { starredBy: req.userId } });
@@ -35,7 +35,12 @@ module.exports = ({ readable, show, withDetails, readersOf }) => {
         await ChatMessage.updateMany({ _id: { $in: all.slice(MAX_PINNED).map((m) => m._id) } }, { $unset: { pinnedAt: 1 } });
       }
       if (pinned === false) await ChatMessage.updateOne(still, { $unset: { pinnedAt: 1 } });
-      res.locals.nothingNew = pinned === undefined; // my stars are nobody else's business
+      if (reaction !== undefined) {
+        await ChatMessage.updateOne(still, { $pull: { reactions: { user: req.userId } } });
+        // The condition: two taps at once must not leave two reactions of one person.
+        if (reaction) await ChatMessage.updateOne({ ...still, "reactions.user": { $ne: req.userId } }, { $push: { reactions: { user: req.userId, emoji: reaction } } });
+      }
+      res.locals.nothingNew = pinned === undefined && reaction === undefined; // my stars are nobody else's business
       return res.json({ success: true });
     } catch (error) {
       return next(error);
@@ -69,7 +74,7 @@ module.exports = ({ readable, show, withDetails, readersOf }) => {
       }
       const before = await ChatMessage.findOneAndUpdate(
         { _id: message._id, deletedAt: null },
-        { $set: { deletedAt: new Date(), text: "", forwarded: false, starredBy: [] }, $unset: { file: 1, replyTo: 1, pinnedAt: 1 } },
+        { $set: { deletedAt: new Date(), text: "", forwarded: false, starredBy: [], reactions: [] }, $unset: { file: 1, replyTo: 1, pinnedAt: 1 } },
         { returnDocument: "before" }
       ).lean();
       if (before?.file) await dropFile(before);

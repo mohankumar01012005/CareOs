@@ -1,6 +1,6 @@
 const { body, param, query } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
-const { EVERYONE, MAX_CHAT_TEXT } = require("../models/ChatMessage");
+const { EVERYONE, MAX_CHAT_TEXT, REACTIONS } = require("../models/ChatMessage");
 
 const isChat = (value) => value === EVERYONE || /^[0-9a-f]{24}$/.test(value);
 const chatWithRules = [param("with").custom(isChat).withMessage("Choose everyone (all) or one person")];
@@ -45,7 +45,10 @@ const startUploadRules = [
 const changeMessageRules = [
   ...messageRules,
   body(["starred", "pinned"]).optional().isBoolean({ strict: true }).withMessage("starred and pinned must be true or false"),
-  body().custom((value) => value?.starred !== undefined || value?.pinned !== undefined).withMessage("Send starred or pinned"),
+  body("reaction").optional().custom((value) => value === null || REACTIONS.includes(value)).withMessage(`reaction must be null or one of ${REACTIONS.join(" ")}`),
+  body()
+    .custom((value) => ["starred", "pinned", "reaction"].some((key) => value?.[key] !== undefined))
+    .withMessage("Send starred, pinned or reaction"),
 ];
 
 const deleteMessageRules = [...messageRules, query("for").isIn(["me", "everyone"]).withMessage("for must be me or everyone")];
@@ -60,7 +63,14 @@ const markReadRules = [
   body("lastId").isMongoId().withMessage("lastId must be the id of a message"),
 ];
 
+/** An answer from a notification. */
+const replyRules = [
+  ...phoneEntryRules(),
+  body("text").isString().withMessage("Write a message").bail().trim().isLength({ min: 1, max: MAX_CHAT_TEXT }).withMessage(`A message has 1 to ${MAX_CHAT_TEXT} characters`),
+];
+
 module.exports = {
+  replyRules,
   startUploadRules,
   fileLinkRules,
   listMessagesRules,

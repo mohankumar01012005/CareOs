@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const MAX_CHAT_TEXT = 2000;
 /** The chat of the whole care circle. A private chat is named after its two people, see chatKey. */
 const EVERYONE = "all";
+/** The app shows these six. */
+const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 /** One message (text, or one file) in a care circle: to everyone, or private between two people. */
 const chatMessageSchema = new mongoose.Schema({
@@ -36,6 +38,8 @@ const chatMessageSchema = new mongoose.Schema({
   forwarded: { type: Boolean, default: false },
   /** Pinned on top of this chat, for everybody in it. */
   pinnedAt: Date,
+  /** One per person. */
+  reactions: [{ _id: false, user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, emoji: { type: String, required: true } }],
   /** Private to each person: nobody is told. */
   starredBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   /** "Delete for me". */
@@ -53,4 +57,4 @@ chatMessageSchema.index({ careCircle: 1, starredBy: 1 });
 const chatKey = (me, other) => (other === EVERYONE ? EVERYONE : [String(me), String(other)].sort().join("_"));
 
 module.exports = mongoose.model("ChatMessage", chatMessageSchema);
-Object.assign(module.exports, { MAX_CHAT_TEXT, EVERYONE, chatKey });
+Object.assign(module.exports, { MAX_CHAT_TEXT, EVERYONE, REACTIONS, chatKey });

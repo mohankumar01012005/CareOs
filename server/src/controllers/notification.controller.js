@@ -2,6 +2,7 @@ const Notification = require("../models/Notification");
 const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
 const { MEMBERSHIP_STATUS } = require("../constants/roles");
+const { deviceKey } = require("../utils/token.util");
 
 const LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 200;
@@ -67,7 +68,7 @@ const registerDevice = async (req, res, next) => {
       if (error.code === 11000) return save();
       throw error;
     });
-    res.json({ success: true, message: "Device registered." });
+    res.json({ success: true, message: "Device registered.", data: { replyKey: deviceKey(token, req.userId) } });
   } catch (error) {
     next(error);
   }

@@ -316,9 +316,9 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
 /**
  * A chat message: only a push, never an entry behind the bell (the chat has its own unread number).
  * The push does not have the message itself, because it can be read on a locked phone.
- * `chat` and `upTo`: what the phone confirms when the push arrives (two ticks for the writer).
+ * The phone confirms `message` when the push arrives (two ticks for the writer), and loads its text from us.
  */
-const notifyChat = async ({ careCircle, actor, userIds, chatId, chat, upTo }) => {
+const notifyChat = async ({ careCircle, actor, userIds, chatId, chat, message }) => {
   try {
     if (!userIds.length) return;
     const data = { actorName: actor.name, patientName: careCircle.careRecipient?.fullName || careCircle.name, chatId };
@@ -327,7 +327,7 @@ const notifyChat = async ({ careCircle, actor, userIds, chatId, chat, upTo }) =>
         user,
         careCircle: careCircle._id,
         type: "CHAT_MESSAGE",
-        data: { ...data, received: chatReceivedToken({ circleId: careCircle._id, userId: user, chat, upTo }) },
+        data: { ...data, received: chatReceivedToken({ circleId: careCircle._id, userId: user, chat, chatId, messageId: message._id, upTo: message.createdAt }) },
       }))
     );
   } catch (error) {

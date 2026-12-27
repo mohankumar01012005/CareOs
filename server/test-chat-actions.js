@@ -222,6 +222,57 @@ async function run() {
     check((await got(late)).status === 200 && (await changes()) === mark, "Somebody who left confirms nothing");
     await mongoose.connection.collection("carecirclemembers").updateOne({ user: new mongoose.Types.ObjectId(ravi.id) }, { $set: { membershipStatus: "ACTIVE" } });
 
+
+    // Reactions
+    const reactions = async (p, id) => (await get(p, "all", id)).reactions.map((r) => `${r.name} ${r.emoji}`).sort().join();
+    const react = (p, id, reaction) => change(p, "all", id, { reaction });
+    takePushes();
+    mark = await changes();
+    await react(ravi, toAll, "👍");
+    check((await reactions(asha, toAll)) === "Ravi 👍" && (await changes()) > mark && takePushes().length === 0, "A reaction shows for the others, without a push");
+    await Promise.all([react(ravi, toAll, "❤️"), react(ravi, toAll, "🙏"), react(doctor, toAll, "😂")]);
+    check((await reactions(asha, toAll)).split(",").length === 2, "One reaction per person, also with two taps at once", await reactions(asha, toAll));
+    await react(ravi, toAll, null);
+    check((await reactions(ravi, toAll)) === "Rao 😂", "Taken away again");
+    for (const bad of ["🍕", "", 1, { $gt: "" }]) check((await react(ravi, toAll, bad)).status === 400, "Only the six reactions", bad);
+    check((await react(stranger, toAll, "👍")).status === 403, "Not by a stranger");
+    const gone = (await say(asha, "all", "Oops")).data.message.id;
+    await react(ravi, gone, "👍");
+    await erase(asha, "all", gone, "everyone");
+    check((await reactions(ravi, gone)) === "" && (await react(ravi, gone, "👍")).status === 404, "Nothing stays on a deleted message");
+
+    // The phone shows the message in its notification and answers from there, without a login.
+    const phone = (p) => `ExponentPushToken[${p.id}]`;
+    const key = async (p) => (await must("POST", "/notifications/devices", p.token, { token: phone(p), language: "en" })).replyKey;
+    const ravisKey = await key(ravi);
+    takePushes();
+    const secretText = (await say(asha, ravi.id, "Papa has fever")).data.message.id;
+    const push = takePushes().find((m) => m.to === phone(ravi));
+    check(!JSON.stringify(push).includes("fever") && !JSON.stringify(push).includes(ravisKey), "Neither the text nor the key is in the push", push);
+    const token = push.data.received;
+    const load = (more) => call("POST", "/notifications/received", null, { token, ...more });
+    const loaded = (await load({ device: phone(ravi), key: ravisKey })).data?.message;
+    check(loaded?.text === "Papa has fever" && loaded.sender.name === "Asha", "Ravi's own phone gets the text", loaded);
+    for (const bad of [{}, { device: phone(ravi) }, { device: phone(ravi), key: "0".repeat(64) }, { device: phone(doctor), key: await key(doctor) }, { device: phone(ravi), key: { $gt: "" } }]) check(!(await load(bad)).data, "No text for anybody else", bad);
+    const answerNow = (more) => call("POST", "/notifications/reply", null, { token, device: phone(ravi), key: ravisKey, id: replyId, text: "I am coming", ...more });
+    const replyId = String(new mongoose.Types.ObjectId());
+    for (const bad of [{ key: undefined }, { key: "x" }, { device: phone(doctor) }]) check((await answerNow(bad)).status === 403, "No answer from another phone", bad);
+    for (const bad of [{ token: "x" }, { text: " " }, { text: "a".repeat(2001) }, { id: "x" }]) check((await answerNow(bad)).status === 400, "A wrong answer is refused", Object.keys(bad));
+    mark = await changes();
+    const sentNow = await answerNow();
+    check(sentNow.status === 201 && (await changes()) > mark, "The answer is sent", sentNow);
+    check((await answerNow()).status === 200 && (await ChatMessage.countDocuments({ text: "I am coming" })) === 1, "Sent twice, saved once");
+    const seenThere = await get(asha, ravi.id, replyId);
+    check(seenThere?.sender.name === "Ravi" && (await status(asha, ravi.id, secretText)) === "SEEN" && takePushes().filter((m) => m.to === phone(asha)).length === 1, "It comes from Ravi in the same chat, Asha gets one push and sees that Ravi has read hers", seenThere);
+    await say(asha, "all", "Who buys milk?");
+    const groupSlip = takePushes().find((m) => m.to === phone(ravi)).data.received;
+    await answerNow({ token: groupSlip, id: String(new mongoose.Types.ObjectId()), text: "Me" });
+    check((await chats(asha)).chats[0].lastMessage.text === "Me", "In the group the answer goes to the group");
+    await erase(asha, ravi.id, secretText, "everyone");
+    check((await load({ device: phone(ravi), key: ravisKey })).data.message === null, "A deleted message is not shown any more");
+    await must("DELETE", "/notifications/devices", ravi.token, { token: phone(ravi) });
+    check((await answerNow({ id: String(new mongoose.Types.ObjectId()) })).status === 403 && !(await load({ device: phone(ravi), key: ravisKey })).data, "After logging out the phone can do neither");
+
     check((await change(stranger, "all", q, { pinned: true })).status === 403 && (await erase(stranger, "all", q, "everyone")).status === 403 && (await call("GET", `${c}/chat/starred`, stranger.token)).status === 403, "A stranger can do none of this");
   } finally {
     await mongoose.connection.dropDatabase();

@@ -549,7 +549,9 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 `GET /:with/files/:messageId` → `data: { url, expiresAt }` (15 minutes); with `?preview=1` the small picture of a video (`file.hasPreview`). Every step can be repeated with the same `id`. Uploads that never become a message are deleted after 2 days (`src/jobs/chatUploads.js`, daily schedule).
 
 - `GET /` also marks new messages as delivered to this person.
-- The push of a message has `data.received`. The phone sends it back when the push arrives, also while the app is closed: `POST /api/notifications/received` with `{ token }`, no login. The writer then gets two ticks.
+- The push of a message has `data.received`. The phone sends it back when the push arrives, also while the app is closed: `POST /api/notifications/received` with `{ token }`, no login. The writer then gets two ticks. With `device` (the push token) and `key` (`replyKey` from registering the device) it also returns `data.message`, so the phone can show the text; the push itself never has it.
+- `POST /api/notifications/reply` with `{ token, device, key, id, text }`: an answer typed into the notification, no login. Also marks the chat as read. Refused after logging out.
+- `PATCH .../messages/:id` with `{ reaction }`: one of 👍 ❤️ 😂 😮 😢 🙏, or `null` to take it away. One per person. Messages have `reactions: [{ emoji, id, name }]`.
 - Messages to everyone are shown from the time the person joined (again) onwards.
 - The others get a push `CHAT_MESSAGE` with `data: { circleId, chatId }` (`all`, or the user id of the sender). It never has the message in it, and there is no entry in `/api/notifications`.
 - Messages are stored like other care data, not end-to-end encrypted. They stay when somebody deletes their account ("Deleted user") and are deleted with the care circle.

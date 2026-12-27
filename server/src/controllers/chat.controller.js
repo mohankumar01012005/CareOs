@@ -7,7 +7,8 @@ const { MEMBERSHIP_STATUS } = require("../constants/roles");
 const { createOnce } = require("../utils/phoneEntry.util");
 const { notifyChat } = require("../utils/notify.util");
 const { bumpChange } = require("../utils/changes.util");
-const { readChatReceivedToken } = require("../utils/token.util");
+const { readChatReceivedToken, isDeviceKey } = require("../utils/token.util");
+const PushDevice = require("../models/PushDevice");
 const ChatUpload = require("../models/ChatUpload");
 const { startUpload, takeUpload, getFileLink } = require("./chatFile.controller");
 const messageActions = require("./chatMessage.controller");
@@ -47,11 +48,13 @@ const show = (message, req) => ({
   replyTo: quote(message, req),
   forwarded: !!message.forwarded,
   pinned: !!message.pinnedAt,
+  reactions: (message.reactions ?? []).filter((r) => r.user).map(({ user, emoji }) => ({ emoji, id: user._id, name: user.name })),
   starred: (message.starredBy ?? []).some((id) => String(id) === String(req.userId)),
 });
 
 const DETAILS = [
   { path: "sender", select: "name" },
+  { path: "reactions.user", select: "name" },
   { path: "replyTo", select: "text file sender createdAt deletedAt", populate: { path: "sender", select: "name" } },
 ];
 const withDetails = (query) => query.populate(DETAILS).lean();
@@ -73,19 +76,61 @@ const moveMark = async (req, chat, upTo, seen) => {
   return steps.length > 0;
 };
 
-/** The push of a message reached a phone. The slip that came with it is the permission: the app may be closed. */
+/** What a phone does by itself, also while the app is closed. The slip that came with the push says for whom and which chat. */
+const readSlip = (req, res, next) => {
+  try {
+    req.slip = readChatReceivedToken(req.body.token);
+  } catch {
+    return res.status(400).json({ success: false, message: "This is not valid any more.", code: "VALIDATION_ERROR", field: "token" });
+  }
+  return next();
+};
+
+/** Is it really the phone of this person, and is it still logged in? Logging out removes the device. */
+const isTheirPhone = async ({ slip, body }) =>
+  isDeviceKey(body.key, body.device, slip.userId) && !!(await PushDevice.exists({ token: body.device, user: slip.userId }));
+
+/** POST /api/notifications/received: the push reached the phone. That phone also gets the message, to show it in its notification. */
 const markReceived = async (req, res, next) => {
   try {
-    let slip;
-    try {
-      slip = readChatReceivedToken(req.body.token);
-    } catch {
-      return res.status(400).json({ success: false, message: "This is not valid any more.", code: "VALIDATION_ERROR", field: "token" });
-    }
-    const { circleId, userId, chat, upTo } = slip;
+    const { circleId, userId, chat, upTo, messageId } = req.slip;
     const member = await CareCircleMember.exists({ careCircle: circleId, user: userId, membershipStatus: MEMBERSHIP_STATUS.ACTIVE });
     if (member && (await moveMark({ careCircle: { _id: circleId }, userId }, chat, new Date(upTo), false))) await bumpChange(circleId, "chat");
-    return res.json({ success: true });
+    if (!member || !(await isTheirPhone(req))) return res.json({ success: true });
+    const message = await withDetails(ChatMessage.findOne({ _id: messageId, chat, hiddenFor: { $ne: userId }, deletedAt: null }));
+    return res.json({ success: true, data: { message: message && basics(message) } });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/** POST /api/notifications/reply: an answer typed into the notification. Goes on to sendMessage like any other message. */
+const replyFromPhone = async (req, res, next) => {
+  try {
+    const { userId, circleId, chatId } = req.slip;
+    const user = (await isTheirPhone(req)) && (await User.findOne({ _id: userId, accountStatus: "active" }));
+    if (!user) return res.status(403).json({ success: false, message: "Please open CareOS and log in again.", code: "FORBIDDEN" });
+    req.user = user;
+    req.userId = user._id;
+    Object.assign(req.params, { circleId, with: chatId });
+    req.body = { id: req.body.id, text: req.body.text };
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/** Who answers has read it. */
+const seenByReply = async (req, res, next) => {
+  try {
+    const { chat, upTo, circleId } = req.slip;
+    await moveMark(req, chat, new Date(upTo), true);
+    const send = res.json.bind(res);
+    res.json = (body) => {
+      bumpChange(circleId, "chat").finally(() => send(body));
+      return res;
+    };
+    return next();
   } catch (error) {
     return next(error);
   }
@@ -273,7 +318,7 @@ const sendMessage = async (req, res, next) => {
     if (req.body.file) await ChatUpload.deleteOne({ _id: id, sender: req.userId });
     if (isNew) {
       const chatId = other === EVERYONE ? EVERYONE : me;
-      await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId, chat: doc.chat, upTo: doc.createdAt });
+      await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId, chat: doc.chat, message: doc });
     }
 
     await doc.populate(DETAILS);
@@ -297,7 +342,10 @@ const markRead = async (req, res, next) => {
 };
 
 module.exports = {
+  readSlip,
   markReceived,
+  replyFromPhone,
+  seenByReply,
   ...messageActions({ readable, show, withDetails, readersOf }),
   listChats,
   listMessages,
