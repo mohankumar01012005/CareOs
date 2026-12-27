@@ -9,6 +9,7 @@ const messageRules = [...chatWithRules, param("messageId").isMongoId().withMessa
 const listMessagesRules = [
   ...chatWithRules,
   query("before").optional().isMongoId().withMessage("before must be the id of a message"),
+  query("files").optional().isIn(["1"]).withMessage("files must be 1"),
 ];
 
 const sendMessageRules = [

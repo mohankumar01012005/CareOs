@@ -168,11 +168,12 @@ const listChats = async (req, res, next) => {
   }
 };
 
-/** GET /chat/:with/messages?before=<id>: newest first, 30 at a time. The first page also has the pinned ones. */
+/** GET /chat/:with/messages?before=<id>: newest first, 30 at a time. The first page also has the pinned ones. With files=1 only photos, videos and documents. */
 const listMessages = async (req, res, next) => {
   try {
     const mine = readable(req, req.params.with);
-    const parts = [mine];
+    const { files } = req.query;
+    const parts = files ? [mine, { "file.kind": { $in: ["PHOTO", "VIDEO", "DOCUMENT"] } }] : [mine];
     if (req.query.before) {
       const from = await ChatMessage.findOne({ $and: [mine, { _id: req.query.before }] }).select("createdAt").lean();
       if (!from) return res.json({ success: true, data: { messages: [], hasMore: false } });
@@ -185,7 +186,7 @@ const listMessages = async (req, res, next) => {
           .limit(PAGE + 1)
       ),
       ticksFor(req, req.params.with),
-      req.query.before ? null : withDetails(ChatMessage.find({ ...mine, pinnedAt: { $ne: null } }).sort({ pinnedAt: -1 })),
+      req.query.before || files ? null : withDetails(ChatMessage.find({ ...mine, pinnedAt: { $ne: null } }).sort({ pinnedAt: -1 })),
     ]);
     const messages = found.slice(0, PAGE).map((m) => ({
       ...show(m, req),

@@ -122,6 +122,9 @@ async function run() {
     const copyId = newId();
     const copy = (await send(asha, ravi.id, { id: copyId, forward: { from: "all", messageId: report } })).data.message;
     check(copy.file.name === "Report.pdf" && (await call("GET", `${c}/chat/${asha.id}/files/${copyId}`, ravi.token)).status === 200, "A file is forwarded without sending it again", copy);
+    const shared = (await must("GET", `${c}/chat/all/messages?files=1`, asha.token)).messages;
+    check(shared.length === 1 && shared[0].id === report, "Only the files of a chat", shared);
+    check((await must("GET", `${c}/chat/${asha.id}/messages?files=1`, ravi.token)).messages[0].id === copyId && (await must("GET", `${c}/chat/${ravi.id}/messages?files=1`, doctor.token)).messages.length === 0, "Each chat has its own files, others see none");
     const stored = () => [...mockFiles.keys()].some((k) => k.includes(report));
 
     let mark = await changes();
