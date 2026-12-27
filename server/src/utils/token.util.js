@@ -59,6 +59,18 @@ const verifyRefreshToken = (token) => {
   return jwt.verify(token, JWT_REFRESH_SECRET);
 };
 
+/** Its own key: a slip can never be used to log in, and a login token is not a slip. */
+const RECEIVED_KEY = crypto.createHmac("sha256", JWT_ACCESS_SECRET).update("chat-received").digest();
+
+/**
+ * Goes with the push of a chat message. The phone gives it back when the push arrives, also while the app is closed
+ * and nobody is logged in there. It can only say "this person's phone got this chat up to this time".
+ */
+const chatReceivedToken = ({ circleId, userId, chat, upTo }) =>
+  jwt.sign({ circleId: String(circleId), userId: String(userId), chat, upTo: upTo.getTime() }, RECEIVED_KEY, { expiresIn: "30d" });
+
+const readChatReceivedToken = (token) => jwt.verify(token, RECEIVED_KEY, { algorithms: ["HS256"] });
+
 /**
  * Helper to calculate expiry date for refresh token storage.
  */
@@ -101,6 +113,8 @@ const verifyGoogleState = (token) => {
 };
 
 module.exports = {
+  chatReceivedToken,
+  readChatReceivedToken,
   generateGoogleState,
   verifyGoogleState,
   hashPhoneCode,

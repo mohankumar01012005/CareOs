@@ -191,6 +191,37 @@ async function run() {
     const many = (await chats(ravi)).chats[0].unread;
     await erase(asha, "all", oops, "everyone");
     check((await chats(ravi)).chats[0].unread === many - 1, "A deleted message is not a new message");
+
+    // The phone confirms the push by itself, also while the app is closed and without a login.
+    const slip = (p) => takePushes().find((m) => m.to.includes(p.id))?.data.received;
+    const got = (token) => call("POST", "/notifications/received", null, { token });
+    const status = async (p, chat, id) => (await get(p, chat, id)).status;
+    takePushes();
+    const closed = (await say(asha, ravi.id, "Are you there?")).data.message.id;
+    const mine = slip(ravi);
+    check(!!mine && (await status(asha, ravi.id, closed)) === "SENT", "Sent: one tick until the phone answers");
+    mark = await changes();
+    check((await got(mine)).status === 200 && (await status(asha, ravi.id, closed)) === "DELIVERED" && (await changes()) > mark, "The push reached the closed app: two ticks, and the writer's screen is told");
+    check((await chats(ravi)).chats.find((x) => x.with === asha.id).unread > 0, "It is still a new message for the reader");
+    mark = await changes();
+    check((await got(mine)).status === 200 && (await changes()) === mark, "Confirmed twice changes nothing");
+    const next = (await say(asha, ravi.id, "Hello?")).data.message.id;
+    takePushes();
+    await got(mine);
+    check((await status(asha, ravi.id, next)) === "SENT", "An old slip does not count for a newer message");
+    const toAll = (await say(asha, "all", "Hello all")).data.message.id;
+    const slips = new Map(takePushes().map((m) => [m.to, m.data.received]));
+    await got(slips.get(`ExponentPushToken[${ravi.id}]`));
+    check(slips.size === 2 && (await status(asha, "all", toAll)) === "SENT" && (await info(asha, "all", toAll)).data.people.find((p) => p.id === ravi.id).status === "DELIVERED", "Group: one phone is not everybody, Info shows who has it");
+    for (const bad of [undefined, "", "abc", { $gt: "" }, mine.slice(0, -3) + "abc", asha.token]) check((await got(bad)).status === 400, "A false slip is refused", bad);
+    check((await call("GET", `${c}/chat`, mine)).status === 401, "A slip is not a login");
+    await say(asha, ravi.id, "One more");
+    const late = slip(ravi);
+    await mongoose.connection.collection("carecirclemembers").updateOne({ user: new mongoose.Types.ObjectId(ravi.id) }, { $set: { membershipStatus: "INACTIVE" } });
+    mark = await changes();
+    check((await got(late)).status === 200 && (await changes()) === mark, "Somebody who left confirms nothing");
+    await mongoose.connection.collection("carecirclemembers").updateOne({ user: new mongoose.Types.ObjectId(ravi.id) }, { $set: { membershipStatus: "ACTIVE" } });
+
     check((await change(stranger, "all", q, { pinned: true })).status === 403 && (await erase(stranger, "all", q, "everyone")).status === 403 && (await call("GET", `${c}/chat/starred`, stranger.token)).status === 403, "A stranger can do none of this");
   } finally {
     await mongoose.connection.dropDatabase();

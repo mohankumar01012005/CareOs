@@ -7,6 +7,7 @@ const { MEMBERSHIP_STATUS } = require("../constants/roles");
 const { createOnce } = require("../utils/phoneEntry.util");
 const { notifyChat } = require("../utils/notify.util");
 const { bumpChange } = require("../utils/changes.util");
+const { readChatReceivedToken } = require("../utils/token.util");
 const ChatUpload = require("../models/ChatUpload");
 const { startUpload, takeUpload, getFileLink } = require("./chatFile.controller");
 const messageActions = require("./chatMessage.controller");
@@ -70,6 +71,24 @@ const moveMark = async (req, chat, upTo, seen) => {
   if (seen && !(readTo >= upTo)) steps.push({ ...me, seen: true, from: readTo, upTo, at });
   if (steps.length) await ChatReceipt.insertMany(steps);
   return steps.length > 0;
+};
+
+/** The push of a message reached a phone. The slip that came with it is the permission: the app may be closed. */
+const markReceived = async (req, res, next) => {
+  try {
+    let slip;
+    try {
+      slip = readChatReceivedToken(req.body.token);
+    } catch {
+      return res.status(400).json({ success: false, message: "This is not valid any more.", code: "VALIDATION_ERROR", field: "token" });
+    }
+    const { circleId, userId, chat, upTo } = slip;
+    const member = await CareCircleMember.exists({ careCircle: circleId, user: userId, membershipStatus: MEMBERSHIP_STATUS.ACTIVE });
+    if (member && (await moveMark({ careCircle: { _id: circleId }, userId }, chat, new Date(upTo), false))) await bumpChange(circleId, "chat");
+    return res.json({ success: true });
+  } catch (error) {
+    return next(error);
+  }
 };
 
 /** Who can have got a message of this chat, with how far they are: the others, or (`others` false) only me. */
@@ -252,7 +271,10 @@ const sendMessage = async (req, res, next) => {
       "sender"
     );
     if (req.body.file) await ChatUpload.deleteOne({ _id: id, sender: req.userId });
-    if (isNew) await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId: other === EVERYONE ? EVERYONE : me });
+    if (isNew) {
+      const chatId = other === EVERYONE ? EVERYONE : me;
+      await notifyChat({ careCircle: req.careCircle, actor: req.user, userIds: res.locals.receivers, chatId, chat: doc.chat, upTo: doc.createdAt });
+    }
 
     await doc.populate(DETAILS);
     return res.status(isNew ? 201 : 200).json({ success: true, data: { message: show(doc.toObject(), req) } });
@@ -275,6 +297,7 @@ const markRead = async (req, res, next) => {
 };
 
 module.exports = {
+  markReceived,
   ...messageActions({ readable, show, withDetails, readersOf }),
   listChats,
   listMessages,

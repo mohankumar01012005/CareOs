@@ -2,6 +2,7 @@ const Notification = require("../models/Notification");
 const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
 const { formatClock, formatDay } = require("./clock.util");
+const { chatReceivedToken } = require("./token.util");
 const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 
 /**
@@ -261,7 +262,7 @@ const sendPush = async (saved) => {
           ...(n.data.sosId && { sosId: n.data.sosId }),
           ...(n.data.visitId && { visitId: n.data.visitId }),
           ...(n.data.medicineId && { medicineId: n.data.medicineId }),
-          ...(n.data.chatId && { chatId: n.data.chatId }),
+          ...(n.data.chatId && { chatId: n.data.chatId, received: n.data.received }),
         },
       };
     });
@@ -315,12 +316,20 @@ const notifyUsers = async ({ userIds, careCircle, actor, type, data }) => {
 /**
  * A chat message: only a push, never an entry behind the bell (the chat has its own unread number).
  * The push does not have the message itself, because it can be read on a locked phone.
+ * `chat` and `upTo`: what the phone confirms when the push arrives (two ticks for the writer).
  */
-const notifyChat = async ({ careCircle, actor, userIds, chatId }) => {
+const notifyChat = async ({ careCircle, actor, userIds, chatId, chat, upTo }) => {
   try {
     if (!userIds.length) return;
     const data = { actorName: actor.name, patientName: careCircle.careRecipient?.fullName || careCircle.name, chatId };
-    await sendPush(userIds.map((user) => ({ user, careCircle: careCircle._id, type: "CHAT_MESSAGE", data })));
+    await sendPush(
+      userIds.map((user) => ({
+        user,
+        careCircle: careCircle._id,
+        type: "CHAT_MESSAGE",
+        data: { ...data, received: chatReceivedToken({ circleId: careCircle._id, userId: user, chat, upTo }) },
+      }))
+    );
   } catch (error) {
     console.error("Notification failed: CHAT_MESSAGE", error.name);
   }

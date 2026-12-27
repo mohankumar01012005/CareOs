@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const controller = require("../controllers/notification.controller");
+const { markReceived } = require("../controllers/chat.controller");
 const { authenticate } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
 const {
@@ -9,6 +10,9 @@ const {
   registerDeviceRules,
   removeDeviceRules,
 } = require("../validators/notification.validator");
+
+// Before the login check: the phone calls this by itself while the app is closed.
+router.post("/received", markReceived);
 
 router.use(authenticate);
 
