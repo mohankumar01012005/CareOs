@@ -542,13 +542,17 @@ Helpers and doctors get 403. All amounts are whole **paise** (₹250 = `25000`).
 | `POST` / `DELETE` | `/:expenseId/bill` | multipart `file` (JPEG, PNG) | Photo of the bill, one per expense |
 | `GET` | `/:expenseId/bill` | – | `data: { url, expiresAt }`, works for 15 minutes |
 
-### 4.9.8 Daily routine (`/api/care-circles/:circleId/routine`, all members)
+### 4.9.8 Daily routine (`/api/care-circles/:circleId/routine`)
+
+One record per patient. Every member reads it; only people **with the patient** mark, change and delete (403 `WITH_PATIENT_ONLY`). The patient always can, doctors never; helpers can from the start, everybody else after a caretaker allowed it. `GET /api/care-circles` (with `memberId`) and the members of `GET /api/care-circles/:id` have `withPatient: { can, mode: ALWAYS\|TODAY\|OFF, until, asked }`.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | `GET` | `/?date=YYYY-MM-DD` | – | `data: { date, entries, sleepBefore, plan }`. Entries (oldest first): `{ id, kind, what, how, at, date, by: { id, name } }`. `sleepBefore`: the last `SLEEP` entry of an earlier day, or null |
 | `POST` | `/` | `{ id?, kind, what?, how?, at?, date }` | 201 `data: { entry }`; 200 with the saved one when somebody already marked this breakfast, lunch or dinner |
 | `PATCH` / `DELETE` | `/:entryId` | `{ how?, at? }` | Caretakers or who marked it. 404 `ROUTINE_NOT_FOUND` |
+| `POST` | `/ask` | – | "I am with the patient": the caretakers get `WITH_PATIENT_ASK` (at most every 10 minutes). Not for patient and doctor |
+| `PUT` | `/with-patient/:memberId` | `{ mode: "ALWAYS" \| "TODAY" \| "OFF" }` | Caretakers, for themselves too; anybody may set `OFF` for themselves. `TODAY` ends at 4 AM Indian time. The person gets `WITH_PATIENT_ANSWER`. 400 `WITH_PATIENT_FIXED` for patient and doctor |
 | `PUT` | `/plan` | `{ times: { BREAKFAST, LUNCH, SNACK, DINNER, WALK, SLEEP }, waterEvery, toiletEvery, waterGoal, editVersion? }` | `data: { plan }`. Caretakers, doctor, patient. Times `"HH:MM"` or null, hours 0 = off, `waterGoal` 0 = no number. 409 `EDIT_CONFLICT`. The phones ring by themselves; the server sends nothing |
 
 | `kind` | `what` | `how` (optional) |

@@ -2,6 +2,7 @@ const { body, param, query } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const { ROUTINE } = require("../models/RoutineEntry");
 const { PLAN_TIMES } = require("../models/RoutinePlan");
+const { WITH_MODES } = require("../utils/withPatient.util");
 const { pastDay } = require("./expense.validator");
 
 const entryIdRules = [param("entryId").isMongoId().withMessage("Invalid entry ID format")];
@@ -39,4 +40,9 @@ const planRules = [
   body("editVersion").optional().isInt({ min: 0 }),
 ];
 
-module.exports = { entryIdRules, dayRules, createEntryRules, updateEntryRules, planRules };
+const withPatientRules = [
+  param("memberId").isMongoId().withMessage("Invalid member ID format"),
+  body("mode").isIn(WITH_MODES).withMessage(`mode must be one of: ${WITH_MODES.join(", ")}`),
+];
+
+module.exports = { withPatientRules, entryIdRules, dayRules, createEntryRules, updateEntryRules, planRules };

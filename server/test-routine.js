@@ -51,7 +51,48 @@ async function run() {
     const mark = (body, token = helper) => call("POST", url, { date: today, ...body }, token);
     const get = async (token = asha, date = today) => (await call("GET", `${url}?date=${date}`, null, token)).data;
 
-    let r = await get();
+    const memberId = async (name) => (await call("GET", `care-circles/${circle.id}`, null, asha)).data.members.find((m) => m.user.name === name).id;
+    const allow = async (name, mode, token = asha) => call("PUT", `${url}/with-patient/${await memberId(name)}`, { mode }, token);
+    const mine = async (token) => (await call("GET", "care-circles", null, token)).data[0].withPatient;
+    const alerts = async (type) => mongoose.connection.collection("notifications").find({ type }).toArray();
+    let r;
+
+    // Who is with the patient
+    const water = { kind: "WATER" };
+    check((await mine(helper)).can && !(await mine(asha)).can && !(await mine(ravi)).can, "At first the helper can mark, the caretaker and the family member cannot");
+    r = await mark(water, ravi);
+    check(r.status === 403 && r.code === "WITH_PATIENT_ONLY", "Ravi in another city cannot mark", r);
+    r = await call("POST", `${url}/ask`, {}, ravi);
+    check(r.status === 200 && r.data.withPatient.asked, "Ravi asks", r);
+    await call("POST", `${url}/ask`, {}, ravi);
+    let sent = await alerts("WITH_PATIENT_ASK");
+    check(sent.length === 1 && sent[0].data.actorName === "Ravi" && !!sent[0].data.personId, "The caretaker is asked once, also after two taps", sent);
+    check((await allow("Ravi", "ALWAYS", ravi)).status === 403 && (await allow("Ravi", "ALWAYS", helper)).status === 403, "Nobody but a caretaker can say yes");
+    r = await allow("Ravi", "TODAY");
+    const hours = (new Date(r.data.withPatient.until) - Date.now()) / 3600_000;
+    check(r.data.withPatient.can && !r.data.withPatient.asked && hours > 3.9 && hours < 28.1, "Yes, for today", r);
+    sent = await alerts("WITH_PATIENT_ANSWER");
+    check(sent.length === 1 && sent[0].data.mode === "TODAY", "Ravi hears about it", sent);
+    r = await mark(water, ravi);
+    check(r.status === 201, "Ravi marks", r);
+    const glass = r.data.entry.id;
+    const ended = new Date(Date.now() - 1800_000);
+    await CareCircleMember.updateOne({ _id: await memberId("Ravi") }, { "withPatient.until": ended });
+    check((await mark(water, ravi)).status === 403 && !(await mine(ravi)).can, "It ends by itself");
+    r = await mark({ ...water, at: new Date(Date.now() - 3600_000).toISOString() }, ravi);
+    check(r.status === 201, "A mark made in time but sent late still counts", r);
+    check((await call("DELETE", `${url}/${glass}`, null, ravi)).status === 403, "Changing is over too");
+    await allow("Ravi", "ALWAYS");
+    check((await allow("Ravi", "OFF", ravi)).status === 200 && !(await mine(ravi)).can, "Ravi goes home and turns it off");
+    check((await allow("Meena", "OFF")).status === 200 && (await mark(water)).status === 403, "A caretaker can turn the helper off");
+    await allow("Meena", "ALWAYS");
+    r = await allow("Asha Devi", "ALWAYS");
+    check(r.status === 200 && r.data.withPatient.can, "A caretaker needs nobody's yes", r);
+    const doctor = (await join("doc@example.com", "PAID_DOCTOR", "Doc")).tokens.accessToken;
+    check((await call("POST", `${url}/ask`, {}, doctor)).status === 403 && (await allow("Doc", "ALWAYS")).code === "WITH_PATIENT_FIXED", "Doctors only see");
+    await RoutineEntry.deleteMany({});
+
+    r = await get();
     check(r.entries.length === 0 && r.sleepBefore === null && r.plan.waterEvery === 0 && r.plan.times.LUNCH === null, "Empty at first, and every reminder is off", r);
 
     const id = new mongoose.Types.ObjectId().toString();

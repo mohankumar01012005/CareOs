@@ -17,6 +17,8 @@ const PUSH_BATCH = 100;
 
 const PUSH_TEXT = {
   en: {
+    WITH_PATIENT_ASK: ["Daily routine", (d) => `${d.actorName} is with ${d.patientName} and asks to mark meals and water. Please answer in CareOS.`],
+    WITH_PATIENT_ANSWER: ["Daily routine", (d) => ({ ALWAYS: `You can now mark ${d.patientName}'s meals, water and daily routine.`, TODAY: `You can mark ${d.patientName}'s meals, water and daily routine today.`, OFF: `${d.patientName}'s daily routine: you can see it, but not mark it now.` })[d.mode]],
     CHAT_MESSAGE: ["New message", (d) => (d.chatId === "all" ? `${d.actorName} wrote to everyone in ${d.patientName}'s group.` : `${d.actorName} sent you a message.`)],
     TASK_ASSIGNED: ["New task for you", (d) => `${d.actorName} gave you a task for ${d.patientName}.`],
     NOTE_URGENT: ["Urgent note", (d) => `${d.actorName} wrote an urgent note about ${d.patientName}.`],
@@ -61,6 +63,8 @@ const PUSH_TEXT = {
     ],
   },
   hi: {
+    WITH_PATIENT_ASK: ["रोज़ की दिनचर्या", (d) => `${d.actorName} अभी ${d.patientName} के साथ हैं और खाना-पानी दर्ज करना चाहते हैं। कृपया CareOS में जवाब दें।`],
+    WITH_PATIENT_ANSWER: ["रोज़ की दिनचर्या", (d) => ({ ALWAYS: `अब आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, TODAY: `आज आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, OFF: `${d.patientName} की दिनचर्या: आप देख सकते हैं, पर अभी दर्ज नहीं कर सकते।` })[d.mode]],
     CHAT_MESSAGE: ["नया संदेश", (d) => (d.chatId === "all" ? `${d.actorName} ने ${d.patientName} के समूह में सबको संदेश भेजा है।` : `${d.actorName} ने आपको संदेश भेजा है।`)],
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
     NOTE_URGENT: ["ज़रूरी नोट", (d) => `${d.actorName} ने ${d.patientName} के बारे में ज़रूरी नोट लिखा है।`],
@@ -105,6 +109,8 @@ const PUSH_TEXT = {
     ],
   },
   te: {
+    WITH_PATIENT_ASK: ["రోజువారీ దినచర్య", (d) => `${d.actorName} ఇప్పుడు ${d.patientName} దగ్గర ఉన్నారు, భోజనం, నీళ్లు గుర్తించడానికి అడుగుతున్నారు. దయచేసి CareOSలో సమాధానం ఇవ్వండి.`],
+    WITH_PATIENT_ANSWER: ["రోజువారీ దినచర్య", (d) => ({ ALWAYS: `ఇప్పుడు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, TODAY: `ఈరోజు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, OFF: `${d.patientName} దినచర్య: మీరు చూడవచ్చు, కానీ ఇప్పుడు గుర్తించలేరు.` })[d.mode]],
     CHAT_MESSAGE: ["కొత్త మెసేజ్", (d) => (d.chatId === "all" ? `${d.patientName} గ్రూప్‌లో ${d.actorName} అందరికీ మెసేజ్ పంపారు.` : `${d.actorName} మీకు మెసేజ్ పంపారు.`)],
     TASK_ASSIGNED: ["మీకు కొత్త పని", (d) => `${d.actorName} మీకు ${d.patientName} కోసం ఒక పని ఇచ్చారు.`],
     NOTE_URGENT: ["అత్యవసర నోట్", (d) => `${d.actorName} ${d.patientName} గురించి అత్యవసర నోట్ రాశారు.`],
@@ -149,6 +155,8 @@ const PUSH_TEXT = {
     ],
   },
   ta: {
+    WITH_PATIENT_ASK: ["தினசரி வழக்கம்", (d) => `${d.actorName} இப்போது ${d.patientName} உடன் இருக்கிறார், உணவு, தண்ணீரைக் குறிக்கக் கேட்கிறார். CareOS இல் பதில் சொல்லவும்.`],
+    WITH_PATIENT_ANSWER: ["தினசரி வழக்கம்", (d) => ({ ALWAYS: `இனி நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, TODAY: `இன்று நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, OFF: `${d.patientName} இன் தினசரி வழக்கம்: நீங்கள் பார்க்கலாம், ஆனால் இப்போது குறிக்க முடியாது.` })[d.mode]],
     CHAT_MESSAGE: ["புதிய செய்தி", (d) => (d.chatId === "all" ? `${d.patientName} குழுவில் ${d.actorName} அனைவருக்கும் செய்தி அனுப்பினார்.` : `${d.actorName} உங்களுக்குச் செய்தி அனுப்பினார்.`)],
     TASK_ASSIGNED: ["உங்களுக்குப் புதிய வேலை", (d) => `${d.actorName} உங்களுக்கு ${d.patientName} க்காக ஒரு வேலை கொடுத்தார்.`],
     NOTE_URGENT: ["அவசரக் குறிப்பு", (d) => `${d.actorName} ${d.patientName} பற்றி அவசரக் குறிப்பு எழுதினார்.`],
@@ -193,6 +201,8 @@ const PUSH_TEXT = {
     ],
   },
   kn: {
+    WITH_PATIENT_ASK: ["ದಿನಚರಿ", (d) => `${d.actorName} ಈಗ ${d.patientName} ಜೊತೆ ಇದ್ದಾರೆ, ಊಟ, ನೀರು ಗುರುತಿಸಲು ಕೇಳುತ್ತಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ಉತ್ತರಿಸಿ.`],
+    WITH_PATIENT_ANSWER: ["ದಿನಚರಿ", (d) => ({ ALWAYS: `ಈಗ ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, TODAY: `ಇಂದು ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, OFF: `${d.patientName} ಅವರ ದಿನಚರಿ: ನೀವು ನೋಡಬಹುದು, ಆದರೆ ಈಗ ಗುರುತಿಸಲಾಗದು.` })[d.mode]],
     CHAT_MESSAGE: ["ಹೊಸ ಸಂದೇಶ", (d) => (d.chatId === "all" ? `${d.patientName} ಗುಂಪಿನಲ್ಲಿ ${d.actorName} ಎಲ್ಲರಿಗೂ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.` : `${d.actorName} ನಿಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.`)],
     TASK_ASSIGNED: ["ನಿಮಗೆ ಹೊಸ ಕೆಲಸ", (d) => `${d.actorName} ನಿಮಗೆ ${d.patientName} ಗಾಗಿ ಒಂದು ಕೆಲಸ ಕೊಟ್ಟಿದ್ದಾರೆ.`],
     NOTE_URGENT: ["ತುರ್ತು ಟಿಪ್ಪಣಿ", (d) => `${d.actorName} ${d.patientName} ಬಗ್ಗೆ ತುರ್ತು ಟಿಪ್ಪಣಿ ಬರೆದಿದ್ದಾರೆ.`],
@@ -281,6 +291,7 @@ const sendPush = async (saved) => {
           ...(n.data.taskId && { taskId: n.data.taskId }),
           ...(n.data.sosId && { sosId: n.data.sosId }),
           ...(n.data.visitId && { visitId: n.data.visitId }),
+          ...(n.data.personId && { personId: n.data.personId }),
           ...(n.data.expenseId && { expenseId: n.data.expenseId }),
           ...(n.data.medicineId && { medicineId: n.data.medicineId }),
           ...(n.data.chatId && { chatId: n.data.chatId, received: n.data.received }),

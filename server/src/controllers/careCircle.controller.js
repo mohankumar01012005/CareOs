@@ -1,3 +1,4 @@
+const { withPatient } = require("../utils/withPatient.util");
 const mongoose = require("mongoose");
 const CareRecipient = require("../models/CareRecipient");
 const CareCircle = require("../models/CareCircle");
@@ -137,8 +138,10 @@ const getUserCareCircles = async (req, res, next) => {
     const circles = activeMemberships.map((m) => ({
       id: m.careCircle.id || m.careCircle._id,
       name: m.careCircle.name,
+      memberId: m._id,
       status: m.careCircle.status,
       role: m.role,
+      withPatient: withPatient(m),
       membershipStatus: m.membershipStatus,
       joinedAt: m.joinedAt,
       createdAt: m.careCircle.createdAt,
@@ -179,6 +182,7 @@ const getCareCircleDetails = async (req, res, next) => {
     const sanitizedMembers = members.map((m) => ({
       id: m.id || m._id,
       role: m.role,
+      withPatient: withPatient(m),
       membershipStatus: m.membershipStatus,
       joinedAt: m.joinedAt,
       user: m.user ? m.user.toJSON() : null,
@@ -350,6 +354,7 @@ const rejectProtectedMember = (req, res, member) => {
 const sanitizeMember = (m) => ({
   id: m.id || m._id,
   role: m.role,
+  withPatient: withPatient(m),
   membershipStatus: m.membershipStatus,
   joinedAt: m.joinedAt,
   user: m.user && typeof m.user.toJSON === "function" ? m.user.toJSON() : m.user,
@@ -401,6 +406,7 @@ const removeMember = async (req, res, next) => {
     if (rejectProtectedMember(req, res, member)) return;
 
     member.membershipStatus = MEMBERSHIP_STATUS.INACTIVE;
+    member.withPatient = undefined; // invited again: starts from the beginning
     await member.save();
 
     return res.status(200).json({

@@ -36,6 +36,15 @@ export function describeNotification({ type, data = {} }) {
       const did = { ADDED: 'added', STOPPED: 'stopped' }[data.change] || 'changed';
       return { title: `${who} ${did} a medicine`, detail: data.medicines, icon: 'medication', path: '/medicines' };
     }
+    case 'WITH_PATIENT_ASK':
+      return { title: `${who} is with the patient and asks to mark the daily routine`, detail: 'Answer in the phone app', icon: 'groups', path: '/dashboard' };
+    case 'WITH_PATIENT_ANSWER':
+      return {
+        title: data.mode === 'OFF' ? 'You can see the daily routine, but not mark it now' : `You can mark the daily routine${data.mode === 'TODAY' ? ' today' : ''}`,
+        detail: 'See the phone app',
+        icon: 'groups',
+        path: '/dashboard',
+      };
     case 'EXPENSE_ADDED': {
       const amount = `₹${((data.amount || 0) / 100).toLocaleString('en-IN')}`;
       return {

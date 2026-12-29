@@ -46,6 +46,12 @@ const careCircleMemberSchema = new mongoose.Schema(
       default: MEMBERSHIP_STATUS.ACTIVE,
       index: true,
     },
+    // May mark the daily routine: utils/withPatient.util.js
+    withPatient: {
+      mode: { type: String, enum: ["ALWAYS", "TODAY", "OFF", null], default: null },
+      until: { type: Date, default: null },
+      askedAt: { type: Date, default: null },
+    },
     joinedAt: {
       type: Date,
       default: Date.now,
