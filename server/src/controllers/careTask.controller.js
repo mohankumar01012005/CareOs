@@ -9,6 +9,10 @@ const {
 } = require("../constants/roles");
 const { claimEdit } = require("../utils/changes.util");
 const { contains } = require("../utils/search.util");
+const TaskRepeat = require("../models/TaskRepeat");
+const { addDays, makeComingTasks, makeFirstTasks, changeRepeat, endRepeat } = require("../utils/taskRepeat.util");
+
+const REPEAT = { path: "repeat", select: "days active" };
 
 /**
  * Helper to get current date in YYYY-MM-DD
@@ -47,6 +51,7 @@ const createTask = async (req, res, next) => {
       assignedTo,
       location,
       id,
+      repeat,
     } = req.body;
 
     // If assignedTo is provided, verify assignee is an ACTIVE member of this care circle
@@ -82,7 +87,20 @@ const createTask = async (req, res, next) => {
       createdBy: req.userId,
     };
 
-    const { doc: task, isNew } = await createOnce(CareTask, id, fields, "createdBy");
+    let task;
+    let isNew;
+    if (repeat) {
+      // The entry of the phone is the pattern; its days have their own ids.
+      const { status: _status, dueDate: start, ...pattern } = fields;
+      const saved = await createOnce(TaskRepeat, id, { ...pattern, days: repeat.days, madeUntil: addDays(start, -1) }, "createdBy");
+      isNew = saved.isNew;
+      await makeFirstTasks(saved.doc, start);
+      task = await CareTask.findOne({ repeat: saved.doc._id }).sort({ dueDate: 1 });
+      if (!task) return res.status(201).json({ success: true, message: "Already saved, and deleted since.", data: { task: null } });
+      await task.populate(REPEAT);
+    } else {
+      ({ doc: task, isNew } = await createOnce(CareTask, id, fields, "createdBy"));
+    }
     if (isNew && assignedTo) await notifyAssignee(req, task, assignedTo);
     await task.populate("assignedTo", "name email");
     await task.populate("createdBy", "name email");
@@ -155,11 +173,13 @@ const getCircleTasks = async (req, res, next) => {
     }
 
     const skip = (Number(page) - 1) * Number(limit);
+    await makeComingTasks(circleId);
 
     const tasks = await CareTask.find(filter)
       .populate("assignedTo", "name email")
       .populate("completedBy", "name email")
       .populate("createdBy", "name email")
+      .populate(REPEAT)
       .sort({ dueDate: 1, exactTime: 1, createdAt: -1 })
       .skip(skip)
       .limit(Number(limit));
@@ -192,7 +212,8 @@ const getTaskById = async (req, res, next) => {
     })
       .populate("assignedTo", "name email")
       .populate("completedBy", "name email")
-      .populate("createdBy", "name email");
+      .populate("createdBy", "name email")
+      .populate(REPEAT);
 
     if (!task) {
       return res.status(404).json({
@@ -219,8 +240,9 @@ const getTaskById = async (req, res, next) => {
 const updateTask = async (req, res, next) => {
   try {
     const { circleId, taskId } = req.params;
+    const { scope, repeat } = req.body;
 
-    const task = await CareTask.findOne({
+    let task = await CareTask.findOne({
       _id: taskId,
       careCircle: circleId,
     });
@@ -232,6 +254,8 @@ const updateTask = async (req, res, next) => {
         code: "TASK_NOT_FOUND",
       });
     }
+    // Also changes the days after it, or makes a normal task repeat.
+    const following = scope === "following";
 
     // If assignedTo is being updated, verify new assignee belongs to circle
     if (req.body.assignedTo) {
@@ -266,19 +290,25 @@ const updateTask = async (req, res, next) => {
       "completionNotes",
     ];
 
+    // These belong to one day only.
+    const repeating = following && task.repeat && (await TaskRepeat.exists({ _id: task.repeat, active: true }));
+    const ofOneDay = ["dueDate", "status", "completionNotes"];
     updatableFields.forEach((field) => {
+      if (repeating && ofOneDay.includes(field)) return;
       if (req.body[field] !== undefined) {
         task[field] = req.body[field] === "" ? null : req.body[field];
       }
     });
 
     await claimEdit(task, req.body.editVersion);
-    await task.save();
+    if (following) task = await changeRepeat(task, repeat);
+    else await task.save();
     const newAssignee = task.assignedTo ? task.assignedTo.toString() : null;
     if (newAssignee && newAssignee !== previousAssignee) await notifyAssignee(req, task, newAssignee);
     await task.populate("assignedTo", "name email");
     await task.populate("completedBy", "name email");
     await task.populate("createdBy", "name email");
+    await task.populate(REPEAT);
 
     res.json({
       success: true,
@@ -341,6 +371,7 @@ const updateTaskStatus = async (req, res, next) => {
     await task.populate("assignedTo", "name email");
     await task.populate("completedBy", "name email");
     await task.populate("createdBy", "name email");
+    await task.populate(REPEAT);
 
     res.json({
       success: true,
@@ -388,6 +419,7 @@ const deleteTask = async (req, res, next) => {
       });
     }
 
+    if (req.query.scope === "following" && task.repeat) await endRepeat(task);
     await task.deleteOne();
 
     res.json({
@@ -409,6 +441,7 @@ const getTodayTaskSummary = async (req, res, next) => {
   try {
     const circleId = req.params.circleId;
     const today = req.query.date || getTodayDateString();
+    await makeComingTasks(circleId);
 
     const tasks = await CareTask.find({
       careCircle: circleId,
@@ -416,6 +449,7 @@ const getTodayTaskSummary = async (req, res, next) => {
     })
       .populate("assignedTo", "name email")
       .populate("completedBy", "name email")
+      .populate(REPEAT)
       .sort({ exactTime: 1, createdAt: 1 });
 
     const timeline = {
@@ -481,9 +515,10 @@ const getCaregiverWorkload = async (req, res, next) => {
       membershipStatus: MEMBERSHIP_STATUS.ACTIVE,
     }).populate("user", "name email");
 
-    // Get all pending and completed tasks
+    // Get all pending and completed tasks, without the coming days of repeating ones
     const tasks = await CareTask.find({
       careCircle: circleId,
+      $or: [{ repeat: null }, { dueDate: { $lte: getTodayDateString() } }],
     });
 
     const totalActiveTasks = tasks.length;

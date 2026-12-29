@@ -121,6 +121,9 @@ const careTaskSchema = new mongoose.Schema(
       required: [true, "Creator user ID is required"],
       index: true,
     },
+    /** The pattern this task comes from, and the day it was made for (it may have been moved since). */
+    repeat: { type: mongoose.Schema.Types.ObjectId, ref: "TaskRepeat", default: null },
+    repeatDate: { type: String, default: null },
     // +1 for each edit, so two people cannot overwrite each other (see claimEdit)
     editVersion: { type: Number, default: 0 },
   },
@@ -136,5 +139,7 @@ const careTaskSchema = new mongoose.Schema(
     },
   }
 );
+
+careTaskSchema.index({ repeat: 1, repeatDate: 1 });
 
 module.exports = mongoose.model("CareTask", careTaskSchema);

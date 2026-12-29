@@ -9,13 +9,17 @@ const CareRecipient = require("../models/CareRecipient");
 const CareDocument = require("../models/CareDocument");
 const CareNote = require("../models/CareNote");
 const CareTask = require("../models/CareTask");
+const TaskRepeat = require("../models/TaskRepeat");
 const ClinicalBaseline = require("../models/ClinicalBaseline");
 const DoctorVisit = require("../models/DoctorVisit");
 const DoseLog = require("../models/DoseLog");
+const Expense = require("../models/Expense");
 const Medication = require("../models/Medication");
 const MedicinePhoto = require("../models/MedicinePhoto");
 const PatientPhoto = require("../models/PatientPhoto");
 const Notification = require("../models/Notification");
+const RoutineEntry = require("../models/RoutineEntry");
+const RoutinePlan = require("../models/RoutinePlan");
 const ReminderSms = require("../models/ReminderSms");
 const SosAlert = require("../models/SosAlert");
 const SymptomLog = require("../models/SymptomLog");
@@ -81,13 +85,17 @@ const CIRCLE_DATA_MODELS = [
   CareCircleInvitation,
   CareNote,
   CareTask,
+  TaskRepeat,
   ClinicalBaseline,
   DoctorVisit,
   DoseLog,
+  Expense,
   Medication,
   MedicinePhoto,
   Notification,
   PatientPhoto,
+  RoutineEntry,
+  RoutinePlan,
   SosAlert,
   SymptomLog,
   VitalReading,
@@ -105,6 +113,8 @@ const deleteCircleWithData = async (circle) => {
   for (const file of notes.flatMap((note) => note.files)) {
     await deleteFileFromS3({ bucket: file.s3Bucket, key: file.s3Key });
   }
+  const bills = await Expense.find({ careCircle: circle._id, "bill.s3Key": { $exists: true } }).select("bill").lean();
+  for (const { bill } of bills) await deleteFileFromS3({ bucket: bill.s3Bucket, key: bill.s3Key });
   const [sent, unfinished] = await Promise.all([
     ChatMessage.find({ careCircle: circle._id, file: { $exists: true } }).select("file").lean(),
     ChatUpload.find({ careCircle: circle._id }).lean(),

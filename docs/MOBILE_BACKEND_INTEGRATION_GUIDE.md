@@ -374,7 +374,7 @@ Off until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` a
 `user.googleLogin` is true once connected. Accounts made with Google have `hasPassword: false` (forgot password sets one); they delete their account with `{ googleTicket, googleSecret }` from a new Google login (400 `GOOGLE_ACCOUNT_WRONG` for another Google account).
 
 ### 4.2.1 Notifications (`/api/notifications`)
-All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`), `STOCK_LOW` (a medicine is finishing or finished) and `VISIT_SOON` (doctor visit today or tomorrow; `data.visitId`, `data.date`, `data.time`, `data.when` `TODAY` / `TOMORROW`; the patient gets it too), `MEDICINE_CHANGED` (caretakers, when the patient adds, changes or stops a medicine; `data.medicineId`, `data.medicines`, `data.change` `ADDED` / `CHANGED` / `STOPPED`; its push has `data.type` `MEDICINE` so older apps open Medicines). The person who did the action is never notified.
+All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`), `STOCK_LOW` (a medicine is finishing or finished) and `VISIT_SOON` (doctor visit today or tomorrow; `data.visitId`, `data.date`, `data.time`, `data.when` `TODAY` / `TOMORROW`; the patient gets it too), `MEDICINE_CHANGED` (caretakers, when the patient adds, changes or stops a medicine; `data.medicineId`, `data.medicines`, `data.change` `ADDED` / `CHANGED` / `STOPPED`; its push has `data.type` `MEDICINE` so older apps open Medicines), `EXPENSE_ADDED` (family and patient, never helpers and doctors; `data.expenseId`, `data.amount` in paise, `data.category`, `data.payerName`; with `data.receiverName` it is money given back and only the two people get it; the push has no amount). The person who did the action is never notified.
 
 `DOSE_MISSED` is made by a private Vercel job every 15 minutes (`server/api/missed-doses.mjs`, `server/src/jobs/missedDoses.js`): a dose 1 to 4 hours late with no dose record, one alert per patient and medicine time. Times are Indian time. Not sent for `weekly` / `every_other_day` / `as_needed` medicines, or when nobody in the circle recorded a dose in the last 7 days.
 
@@ -414,14 +414,16 @@ Push `data`: `{ id, type, circleId, taskId? }`, Android channel `family` (`dose_
 ### 4.5 Care Tasks Coordination (`/api/care-circles/:circleId/tasks`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/api/care-circles/:circleId/tasks` | Bearer | All Members | Body: `{ title, description?, category?, priority?, dueDate, timeSlot?, exactTime?, assignedTo?, location? }` | 201 Created: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`, validation), 403 | Ready |
+| `POST` | `/api/care-circles/:circleId/tasks` | Bearer | All Members | Body: `{ title, description?, category?, priority?, dueDate, timeSlot?, exactTime?, assignedTo?, location?, repeat?: { days } }` | 201 Created: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`, validation), 403 | Ready |
 | `GET` | `/api/care-circles/:circleId/tasks` | Bearer | All Members | Query: `tab` (`today`\|`upcoming`\|`completed`), `date`, `assignedTo`, `category`, `priority`, `status`, `timeSlot`, `search`, `page`, `limit` | 200 OK: `{ success: true, count, total, data: { tasks } }` | 400, 403 | Ready (Paginated task list) |
 | `GET` | `/api/care-circles/:circleId/tasks/summary/today` | Bearer | All Members | Query: `date?` (YYYY-MM-DD) | 200 OK: `{ success: true, data: { date, summary: { totalCount, completedCount, pendingCount, cancelledCount, completionPercentage }, timeline: { morning, afternoon, evening, night, anytime } } }` | 400, 403 | Ready (Dashboard task card) |
 | `GET` | `/api/care-circles/:circleId/tasks/workload` | Bearer | All Members | None | 200 OK: `{ success: true, data: { totalActiveTasks, unassignedCount, workload: [{ userId, name, email, role, totalAssigned, pendingTasks, completedTasks, percentage }] } }` | 403 | Ready (Caregiver telemetry) |
 | `GET` | `/api/care-circles/:circleId/tasks/:taskId` | Bearer | All Members | Params: `circleId`, `taskId` | 200 OK: `{ success: true, data: { task } }` | 404 (`TASK_NOT_FOUND`) | Ready |
-| `PATCH`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | All Members | Params: `taskId`<br>Body: any updatable task fields | 200 OK: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`), 404 | Ready |
+| `PATCH`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | All Members | Params: `taskId`<br>Body: any updatable task fields, `scope?`, `repeat?` (see below) | 200 OK: `{ success: true, data: { task } }` | 400 (`ASSIGNEE_NOT_MEMBER`), 404 | Ready |
 | `PATCH`| `/api/care-circles/:circleId/tasks/:taskId/status` | Bearer | All Members | Params: `taskId`<br>Body: `{ status, completionNotes? }` (`status`: `PENDING`\|`IN_PROGRESS`\|`COMPLETED`\|`CANCELLED`) | 200 OK: `{ success: true, data: { task } }` | 400, 404 | Ready (Quick completion toggle) |
-| `DELETE`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | Task Creator or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `taskId` | 200 OK: `{ success: true, data: { taskId } }` | 403 (`FORBIDDEN`), 404 | Ready |
+| `DELETE`| `/api/care-circles/:circleId/tasks/:taskId` | Bearer | Task Creator or `MAIN_CARETAKER` / `SUB_CARETAKER` | Params: `taskId`<br>Query: `scope?` (see below) | 200 OK: `{ success: true, data: { taskId } }` | 403 (`FORBIDDEN`), 404 | Ready |
+
+**Repeating tasks.** `repeat.days` lists weekdays, 0 = Sunday; all seven = every day. `POST` with `repeat` makes one normal task for each such day from `dueDate` on, always for the coming 7 days, and returns the first one. Every task carries `repeat: { id, days, active }` or `null`; while `active` is true, more days follow. `PATCH` without `scope` changes one day. With `scope: "following"` it changes this and all coming open days (`dueDate` and `status` are ignored); `repeat: { days }` sets new days, `repeat: null` stops repeating and keeps this day; on a normal task `repeat: { days }` makes it repeat. When the day of the edited task is not among the new days, the answer holds the next task, with another `id`. `DELETE ?scope=following` removes this and all coming open days. Days that were done always stay.
 
 ### 4.6 Medication Schedules & Dose Tracking (`/api/care-circles/:circleId/medications`)
 | Method | URL Path | Auth | Roles | Request Body / Params | Success Response | Error Codes | Mobile Suitability |
@@ -525,6 +527,38 @@ All members can read. `MAIN_CARETAKER`, `SUB_CARETAKER`, `FAMILY_MEMBER` and `CA
 
 A photo of the prescription is a normal document (4.8): send `visitId` with the upload, list them with `?visit=<id>`.
 
+### 4.9.7 Expenses (`/api/care-circles/:circleId/expenses`, main and second caretaker, family, patient)
+
+Helpers and doctors get 403. All amounts are whole **paise** (₹250 = `25000`). `paidBy`, `shares[].user`, `settle[].from/to` are user ids; `people` has their names (`{ id, name, profilePhoto, active, isPatient }`, also people who left).
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/?month=YYYY-MM` | – | `data: { month, firstMonth, total, byCategory: [{ category, amount }], paidBy: [{ user, amount }], settle: [{ from, to, amount }], expenses, people }`. Totals are of the month, without payments. `settle` (who gives whom how much) is from all months together |
+| `POST` | `/` | `{ id?, amount, category, paidBy, splitBetween?: [userId], shares?: [{ user, amount }], date, note? }`. Categories: `MEDICINES`, `TESTS`, `DOCTOR`, `HELPER`, `TRAVEL`, `OTHER` | 201 `data: { expense, people }`. Sharing is optional: `shares` = own parts (70 / 30) in paise, `splitBetween` = equal parts, neither = the payer carries it all and nobody owes anything. Expenses have `shares` (always filled) and `equalParts`. 400 `PERSON_NOT_IN_FAMILY`, `SHARES_DO_NOT_ADD_UP`. The rest of the family and the patient get `EXPENSE_ADDED` |
+| `POST` | `/payments` | `{ id?, from, to, amount, date }` | `from` gave money back to `to`. One of the two or a caretaker. Saved as an entry with `kind: "PAYMENT"`. The other one of the two gets `EXPENSE_ADDED` |
+| `GET` | `/:expenseId` | – | `data: { expense, people }`. 404 `EXPENSE_NOT_FOUND` |
+| `PATCH` | `/:expenseId` | The same fields, `editVersion?` | Caretakers, the payer, or who added it. 409 `EDIT_CONFLICT`. Payments cannot be changed, only deleted |
+| `DELETE` | `/:expenseId` | – | The same people |
+| `POST` / `DELETE` | `/:expenseId/bill` | multipart `file` (JPEG, PNG) | Photo of the bill, one per expense |
+| `GET` | `/:expenseId/bill` | – | `data: { url, expiresAt }`, works for 15 minutes |
+
+### 4.9.8 Daily routine (`/api/care-circles/:circleId/routine`, all members)
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/?date=YYYY-MM-DD` | – | `data: { date, entries, sleepBefore, plan }`. Entries (oldest first): `{ id, kind, what, how, at, date, by: { id, name } }`. `sleepBefore`: the last `SLEEP` entry of an earlier day, or null |
+| `POST` | `/` | `{ id?, kind, what?, how?, at?, date }` | 201 `data: { entry }`; 200 with the saved one when somebody already marked this breakfast, lunch or dinner |
+| `PATCH` / `DELETE` | `/:entryId` | `{ how?, at? }` | Caretakers or who marked it. 404 `ROUTINE_NOT_FOUND` |
+| `PUT` | `/plan` | `{ times: { BREAKFAST, LUNCH, SNACK, DINNER, WALK, SLEEP }, waterEvery, toiletEvery, waterGoal, editVersion? }` | `data: { plan }`. Caretakers, doctor, patient. Times `"HH:MM"` or null, hours 0 = off, `waterGoal` 0 = no number. 409 `EDIT_CONFLICT`. The phones ring by themselves; the server sends nothing |
+
+| `kind` | `what` | `how` (optional) |
+|---|---|---|
+| `MEAL` | `BREAKFAST`, `LUNCH`, `SNACK`, `DINNER` | `ALL`, `HALF`, `LITTLE` |
+| `WATER` (one glass) | – | – |
+| `SLEEP` | `START`, `END` | `WELL`, `BADLY` |
+| `TOILET` | – | `URINE`, `NORMAL`, `LOOSE`, `HARD` |
+| `WALK` | – | `M10`, `M20`, `M30`, `M60` (minutes) |
+
 ### 4.9.6 Chat (`/api/care-circles/:circleId/chat`, all members)
 
 Text messages and files. `:with` is `all` (everyone in the care circle) or the user id of one person (private: only the two of them get it from the API, not the main caretaker either).
@@ -562,7 +596,7 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 
 ### 4.9.2 Live updates and edit conflicts
 
-- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos, visits, chat } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds (every 4 with a chat on the screen) and load again only the sections whose number changed.
+- `GET /api/care-circles/:circleId/changes` → `data: { changes: { circle, tasks, medications, notes, documents, health, sos, visits, chat, expenses } }`. Each number goes up with every successful save in that section. Open apps ask every 15 seconds (every 4 with a chat on the screen) and load again only the sections whose number changed.
 - Tasks, medicines, notes, documents, the care circle (patient details) and the health baseline have `editVersion`. Send back the `editVersion` the form was filled from with `PATCH` / `PUT`. If somebody saved another edit meanwhile, the answer is 409 `EDIT_CONFLICT`: show the new version, then let the person edit again. Without `editVersion` nothing is checked (older apps).
 - Only edits count. Giving a dose, marking a task done or a note as seen does not cause a conflict. Leave `stock.currentQuantity` out of a medicine edit when the person did not change it.
 

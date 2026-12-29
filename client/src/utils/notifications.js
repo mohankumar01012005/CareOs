@@ -36,6 +36,15 @@ export function describeNotification({ type, data = {} }) {
       const did = { ADDED: 'added', STOPPED: 'stopped' }[data.change] || 'changed';
       return { title: `${who} ${did} a medicine`, detail: data.medicines, icon: 'medication', path: '/medicines' };
     }
+    case 'EXPENSE_ADDED': {
+      const amount = `₹${((data.amount || 0) / 100).toLocaleString('en-IN')}`;
+      return {
+        title: data.receiverName ? `${who} wrote down that ${amount} was given back` : `${who} added an expense: ${amount}`,
+        detail: data.receiverName ? `${data.payerName} → ${data.receiverName}` : `Paid by ${data.payerName || who}. See the phone app`,
+        icon: 'payments',
+        path: '/dashboard',
+      };
+    }
     case 'STOCK_LOW':
       return {
         title: `${patient}'s medicines need to be bought soon`,

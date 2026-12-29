@@ -1,4 +1,4 @@
-const { body, param } = require("express-validator");
+const { body, param, query } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
 const {
   ALL_TASK_STATUSES,
@@ -13,7 +13,24 @@ const taskIdParamValidationRules = [
     .withMessage("Invalid Task ID format"),
 ];
 
+/** { days: [1, 3, 5] }, 0 = Sunday; null = not repeating. */
+const repeatRule = body("repeat")
+  .optional({ nullable: true })
+  .custom((repeat, { req }) => {
+    const days = repeat?.days;
+    if (!Array.isArray(days) || !days.length || new Set(days).size !== days.length || !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) {
+      throw new Error("repeat.days must be a list of different weekdays from 0 (Sunday) to 6");
+    }
+    if (req.body.dueDate && Number.isNaN(Date.parse(`${req.body.dueDate}T00:00:00Z`))) throw new Error("Due date is not a real day");
+    return true;
+  });
+
+const SCOPES = ["one", "following"];
+
+const deleteTaskValidationRules = [query("scope").optional().isIn(SCOPES).withMessage("scope must be one or following")];
+
 const createTaskValidationRules = [
+  repeatRule,
   ...phoneEntryRules(),
 
   body("title")
@@ -72,6 +89,9 @@ const createTaskValidationRules = [
 ];
 
 const updateTaskValidationRules = [
+  repeatRule,
+  body("scope").optional().isIn(SCOPES).withMessage("scope must be one or following"),
+
   body("title")
     .optional()
     .trim()
@@ -156,6 +176,7 @@ const updateTaskStatusValidationRules = [
 module.exports = {
   taskIdParamValidationRules,
   createTaskValidationRules,
+  deleteTaskValidationRules,
   updateTaskValidationRules,
   updateTaskStatusValidationRules,
 };

@@ -3,13 +3,13 @@ const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
 const { formatClock, formatDay } = require("./clock.util");
 const { chatReceivedToken } = require("./token.util");
-const { CAREOS_ROLES, CARETAKER_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
+const { CAREOS_ROLES, CARETAKER_ROLES, FAMILY_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 
 /**
  * Notifications: save one entry per person, then push to their phones through Expo's push service.
  *
  * Push text goes through Expo and Google and can show on a locked phone, so it never contains
- * readings, note text, task titles or medicine names. Those are only shown inside the app.
+ * readings, note text, task titles, medicine names or amounts of money. Those are only shown inside the app.
  */
 
 const PUSH_TIMEOUT_MS = 4000;
@@ -26,6 +26,10 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS is over", (d) => `${d.actorName} marked the SOS in ${d.patientName}'s family as over.`],
     DOSE_MISSED: ["Medicine not marked as given", (d) => `${d.patientName}'s ${formatClock(d.time)} medicine is not marked as given yet. Please check.`],
     STOCK_LOW: ["Medicine is finishing", (d) => `Some of ${d.patientName}'s medicines need to be bought soon. Open CareOS to see the list.`],
+    EXPENSE_ADDED: [
+      "New care expense",
+      (d) => (d.receiverName ? `${d.actorName} wrote down that money was given back. Please check in CareOS.` : `${d.actorName} added an expense for ${d.patientName}. Open CareOS to see it.`),
+    ],
     MEDICINE_CHANGED: [
       "Medicine list changed",
       (d) =>
@@ -66,6 +70,10 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ख़त्म हुआ", (d) => `${d.actorName} ने ${d.patientName} के परिवार का SOS ख़त्म किया।`],
     DOSE_MISSED: ["दवा दी गई या नहीं?", (d) => `${d.patientName} की ${formatClock(d.time)} की दवा अभी तक "दी गई" नहीं की गई है। कृपया देखें।`],
     STOCK_LOW: ["दवाई ख़त्म होने वाली है", (d) => `${d.patientName} की कुछ दवाइयाँ जल्दी ख़रीदनी हैं। सूची देखने के लिए CareOS खोलें।`],
+    EXPENSE_ADDED: [
+      "देखभाल का नया खर्च",
+      (d) => (d.receiverName ? `${d.actorName} ने लिखा है कि पैसे लौटा दिए गए। कृपया CareOS में देखें।` : `${d.actorName} ने ${d.patientName} के लिए एक खर्च जोड़ा। देखने के लिए CareOS खोलें।`),
+    ],
     MEDICINE_CHANGED: [
       "दवाइयों की सूची बदली",
       (d) =>
@@ -106,6 +114,10 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ముగిసింది", (d) => `${d.patientName} కుటుంబంలోని SOS ముగిసిందని ${d.actorName} చెప్పారు.`],
     DOSE_MISSED: ["మందు ఇచ్చినట్టు గుర్తించలేదు", (d) => `${d.patientName} ${formatClock(d.time)} మందు ఇచ్చినట్టు ఇంకా గుర్తించలేదు. దయచేసి చూడండి.`],
     STOCK_LOW: ["మందులు అయిపోతున్నాయి", (d) => `${d.patientName} మందులు కొన్ని త్వరలో కొనాలి. జాబితా కోసం CareOS తెరవండి.`],
+    EXPENSE_ADDED: [
+      "కొత్త సంరక్షణ ఖర్చు",
+      (d) => (d.receiverName ? `డబ్బు తిరిగి ఇచ్చినట్లు ${d.actorName} రాశారు. దయచేసి CareOS లో చూడండి.` : `${d.actorName} ${d.patientName} కోసం ఒక ఖర్చు చేర్చారు. చూడటానికి CareOS తెరవండి.`),
+    ],
     MEDICINE_CHANGED: [
       "మందుల జాబితా మారింది",
       (d) =>
@@ -146,6 +158,10 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS முடிந்தது", (d) => `${d.patientName} குடும்பத்தின் SOS முடிந்தது என்று ${d.actorName} குறித்தார்.`],
     DOSE_MISSED: ["மருந்து கொடுத்ததாகக் குறிக்கப்படவில்லை", (d) => `${d.patientName} இன் ${formatClock(d.time)} மருந்து கொடுத்ததாக இன்னும் குறிக்கப்படவில்லை. பார்க்கவும்.`],
     STOCK_LOW: ["மருந்து தீர்ந்துகொண்டிருக்கிறது", (d) => `${d.patientName} இன் சில மருந்துகளை விரைவில் வாங்க வேண்டும். பட்டியலுக்கு CareOS திறக்கவும்.`],
+    EXPENSE_ADDED: [
+      "புதிய பராமரிப்புச் செலவு",
+      (d) => (d.receiverName ? `பணம் திருப்பிக் கொடுக்கப்பட்டதாக ${d.actorName} எழுதியுள்ளார். CareOS இல் பார்க்கவும்.` : `${d.actorName} ${d.patientName} க்காக ஒரு செலவைச் சேர்த்தார். பார்க்க CareOS ஐத் திறக்கவும்.`),
+    ],
     MEDICINE_CHANGED: [
       "மருந்துப் பட்டியல் மாறியது",
       (d) =>
@@ -186,6 +202,10 @@ const PUSH_TEXT = {
     SOS_OVER: ["SOS ಮುಗಿದಿದೆ", (d) => `${d.patientName} ಕುಟುಂಬದ SOS ಮುಗಿದಿದೆ ಎಂದು ${d.actorName} ತಿಳಿಸಿದ್ದಾರೆ.`],
     DOSE_MISSED: ["ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಗುರುತಿಸಿಲ್ಲ", (d) => `${d.patientName} ಅವರ ${formatClock(d.time)} ಔಷಧಿ ಕೊಟ್ಟಿದೆ ಎಂದು ಇನ್ನೂ ಗುರುತಿಸಿಲ್ಲ. ದಯವಿಟ್ಟು ನೋಡಿ.`],
     STOCK_LOW: ["ಔಷಧಿ ಮುಗಿಯುತ್ತಿದೆ", (d) => `${d.patientName} ಅವರ ಕೆಲವು ಔಷಧಿಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಖರೀದಿಸಬೇಕು. ಪಟ್ಟಿಗಾಗಿ CareOS ತೆರೆಯಿರಿ.`],
+    EXPENSE_ADDED: [
+      "ಹೊಸ ಆರೈಕೆ ಖರ್ಚು",
+      (d) => (d.receiverName ? `ಹಣ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ ಎಂದು ${d.actorName} ಬರೆದಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ನೋಡಿ.` : `${d.actorName} ${d.patientName} ಗಾಗಿ ಒಂದು ಖರ್ಚು ಸೇರಿಸಿದ್ದಾರೆ. ನೋಡಲು CareOS ತೆರೆಯಿರಿ.`),
+    ],
     MEDICINE_CHANGED: [
       "ಔಷಧಿ ಪಟ್ಟಿ ಬದಲಾಗಿದೆ",
       (d) =>
@@ -261,6 +281,7 @@ const sendPush = async (saved) => {
           ...(n.data.taskId && { taskId: n.data.taskId }),
           ...(n.data.sosId && { sosId: n.data.sosId }),
           ...(n.data.visitId && { visitId: n.data.visitId }),
+          ...(n.data.expenseId && { expenseId: n.data.expenseId }),
           ...(n.data.medicineId && { medicineId: n.data.medicineId }),
           ...(n.data.chatId && { chatId: n.data.chatId, received: n.data.received }),
         },
@@ -436,8 +457,26 @@ const notifyCaretakers = async (event) => {
   }
 };
 
+/** A new expense: the family and the patient, never helpers and doctors. Money given back: only the two people. */
+const notifyExpense = async ({ careCircle, actor, entry, payerName, receiverName }) => {
+  try {
+    const family = (await activeMemberIds(careCircle._id, { $in: [...FAMILY_ROLES] })).map(String);
+    const two = [entry.paidBy, ...entry.splitBetween].map(String);
+    await notifyUsers({
+      userIds: receiverName ? family.filter((id) => two.includes(id)) : family,
+      careCircle,
+      actor,
+      type: "EXPENSE_ADDED",
+      data: { expenseId: String(entry._id), amount: entry.amount, category: entry.category, date: entry.date, payerName, receiverName },
+    });
+  } catch (error) {
+    console.error("Notification failed: EXPENSE_ADDED", error.name);
+  }
+};
+
 module.exports = {
   PUSH_TEXT,
+  notifyExpense,
   medicineLabel,
   notifyDoseMissed,
   notifyLowStock,

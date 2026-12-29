@@ -9,6 +9,7 @@ const { circleIdParamValidationRules } = require("../validators/careCircle.valid
 const {
   taskIdParamValidationRules,
   createTaskValidationRules,
+  deleteTaskValidationRules,
   updateTaskValidationRules,
   updateTaskStatusValidationRules,
 } = require("../validators/careTask.validator");
@@ -104,6 +105,7 @@ router.patch(
 router.delete(
   "/:taskId",
   taskIdParamValidationRules,
+  deleteTaskValidationRules,
   validate,
   careTaskController.deleteTask
 );

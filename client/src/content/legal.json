@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26",
+  "version": "2026-12-29",
   "en": {
     "title": "Terms & Privacy",
     "tabTerms": "Terms",
@@ -55,7 +55,7 @@
       "intro": "What we save, who can see it, and what you can do about it.",
       "collect": {
         "title": "What we save",
-        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, the papers you upload, and the messages, photos, videos, documents and voice messages you send in the chat. If you press SOS, also where your phone is at that moment; it is deleted after 30 days. If you log in with Google, Google gives us your name and email."
+        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, the papers you upload, and the messages, photos, videos, documents and voice messages you send in the chat. Meals, water, sleep, toilet and walks that are marked. Care expenses and photos of bills. If you press SOS, also where your phone is at that moment; it is deleted after 30 days. If you log in with Google, Google gives us your name and email."
       },
       "why": {
         "title": "Why we save it",
@@ -63,7 +63,7 @@
       },
       "see": {
         "title": "Who can see it",
-        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it. In the app, a private chat message is shown only to you and the person you write to. The person who sent a message sees when it was seen. They can also see when you last opened the app."
+        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it. In the app, a private chat message is shown only to you and the person you write to. The person who sent a message sees when it was seen. They can also see when you last opened the app. Only the family and the patient see the expenses, not helpers and doctors."
       },
       "companies": {
         "title": "Companies that help us run the app",
@@ -150,7 +150,7 @@
       "intro": "हम क्या सेव करते हैं, उसे कौन देख सकता है, और आप क्या कर सकते हैं।",
       "collect": {
         "title": "हम क्या सेव करते हैं",
-        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, आपके डाले हुए कागज़ात और चैट में भेजे आपके संदेश, फ़ोटो, वीडियो, कागज़ और आवाज़ संदेश। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है। अगर आप Google से लॉग इन करते हैं, तो Google हमें आपका नाम और ईमेल देता है।"
+        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, आपके डाले हुए कागज़ात और चैट में भेजे आपके संदेश, फ़ोटो, वीडियो, कागज़ और आवाज़ संदेश। दर्ज किया गया खाना, पानी, नींद, शौचालय और टहलना। देखभाल के खर्च और बिल की फ़ोटो भी। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है। अगर आप Google से लॉग इन करते हैं, तो Google हमें आपका नाम और ईमेल देता है।"
       },
       "why": {
         "title": "हम इसे क्यों सेव करते हैं",
@@ -158,7 +158,7 @@
       },
       "see": {
         "title": "इसे कौन देख सकता है",
-        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे। ऐप में निजी चैट संदेश सिर्फ़ आपको और जिसे आप लिखते हैं उसे दिखता है। संदेश भेजने वाला देख सकता है कि संदेश देखा गया या नहीं। वे यह भी देख सकते हैं कि आपने ऐप आख़िरी बार कब खोला।"
+        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे। ऐप में निजी चैट संदेश सिर्फ़ आपको और जिसे आप लिखते हैं उसे दिखता है। संदेश भेजने वाला देख सकता है कि संदेश देखा गया या नहीं। वे यह भी देख सकते हैं कि आपने ऐप आख़िरी बार कब खोला। खर्च सिर्फ़ परिवार और मरीज़ देखते हैं, सहायक और डॉक्टर नहीं।"
       },
       "companies": {
         "title": "ऐप चलाने में मदद करने वाली कंपनियाँ",
