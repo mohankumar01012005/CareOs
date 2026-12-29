@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const ChatMessage = require("../models/ChatMessage");
 const ChatRead = require("../models/ChatRead");
 const ChatReceipt = require("../models/ChatReceipt");
@@ -12,7 +13,9 @@ const PushDevice = require("../models/PushDevice");
 const ChatUpload = require("../models/ChatUpload");
 const { startUpload, takeUpload, getFileLink } = require("./chatFile.controller");
 const messageActions = require("./chatMessage.controller");
-const { EVERYONE, chatKey } = ChatMessage;
+const { EVERYONE, SHARED, chatKey } = ChatMessage;
+// Also loads the models a message can point to.
+Object.values(SHARED).forEach(({ source: name }) => require(`../models/${name}`));
 
 /** Messages between the people of a care circle: one chat with everyone, and private ones. */
 
@@ -28,12 +31,20 @@ const readable = (req, other) => ({
   ...(other === EVERYONE && { createdAt: { $gte: req.circleMembership.joinedAt } }),
 });
 
+/** What the card of a shared item shows now. `id` and `item` are null when it was deleted, or is not for everybody any more. */
+const sharedCard = ({ source, item }) => {
+  const [kind, { fields, only = {} }] = Object.entries(SHARED).find(([, s]) => s.source === source);
+  const open = !!item?._id && Object.entries(only).every(([field, value]) => item[field] === value);
+  return { kind, id: open ? item._id : null, item: open ? Object.fromEntries(fields.map((f) => [f, item[f] ?? null])) : null };
+};
+
 const basics = (message) => ({
   id: message._id,
   text: message.text,
   file: message.file
     ? (({ kind, name, mimeType, size, durationSeconds, previewKey }) => ({ kind, name, mimeType, size, durationSeconds, hasPreview: !!previewKey }))(message.file)
     : null,
+  shared: message.shared ? sharedCard(message.shared) : null,
   sender: { id: message.sender?._id ?? null, name: message.sender?.name ?? null },
   createdAt: message.createdAt,
   deleted: !!message.deletedAt,
@@ -52,10 +63,12 @@ const show = (message, req) => ({
   starred: (message.starredBy ?? []).some((id) => String(id) === String(req.userId)),
 });
 
+const SHARED_ITEM = { path: "shared.item", select: [...new Set(Object.values(SHARED).flatMap((s) => [...s.fields, ...Object.keys(s.only ?? {})]))].join(" ") };
 const DETAILS = [
+  SHARED_ITEM,
   { path: "sender", select: "name" },
   { path: "reactions.user", select: "name" },
-  { path: "replyTo", select: "text file sender createdAt deletedAt", populate: { path: "sender", select: "name" } },
+  { path: "replyTo", select: "text file shared sender createdAt deletedAt", populate: [{ path: "sender", select: "name" }, SHARED_ITEM] },
 ];
 const withDetails = (query) => query.populate(DETAILS).lean();
 
@@ -279,17 +292,24 @@ const findReceivers = async (req, res, next) => {
   }
 };
 
-/** What a new message contains: my text, my uploaded file, or a copy of a message I can read ("Forward"). */
+/** What a new message contains: my text, something from this care circle (SHARED), my uploaded file, or a copy of a message I can read ("Forward"). */
 const contentOf = async (req) => {
-  const { text, file, forward } = req.body;
+  const { text, file, share, forward } = req.body;
+  if (share) {
+    const { source, only } = SHARED[share.kind];
+    if (!(await mongoose.model(source).exists({ _id: share.id, careCircle: req.careCircle._id, ...only }))) {
+      throw Object.assign(new Error("This was deleted meanwhile."), { statusCode: 404, code: "SHARED_ITEM_GONE" });
+    }
+    return { text, shared: { source, item: share.id } };
+  }
   if (!forward) return { text, file: file ? await takeUpload(req) : undefined };
   const source = await ChatMessage.findOne({ $and: [readable(req, forward.from), { _id: forward.messageId, deletedAt: null }] }).lean();
   if (!source) throw Object.assign(new Error("This message is not there any more."), { statusCode: 404, code: "MESSAGE_GONE" });
-  return { text: source.text, file: source.file, forwarded: true };
+  return { text: source.text, file: source.file, shared: source.shared, forwarded: true };
 };
 
 /**
- * POST /chat/:with/messages  Body: { text, id? }, after its upload { id, file: true }, or { id?, forward: { from, messageId } };
+ * POST /chat/:with/messages  Body: { text, id? }, with `share: { kind, id }` a medicine, task, note, visit, document or reading; after its upload { id, file: true }, or { id?, forward: { from, messageId } };
  * with `replyTo` (a message id) it is an answer. The same id sent again is saved once and pushed once.
  */
 const sendMessage = async (req, res, next) => {

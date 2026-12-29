@@ -1,6 +1,6 @@
 const { body, param, query } = require("express-validator");
 const { phoneEntryRules } = require("../utils/phoneEntry.util");
-const { EVERYONE, MAX_CHAT_TEXT, REACTIONS } = require("../models/ChatMessage");
+const { EVERYONE, MAX_CHAT_TEXT, REACTIONS, SHARED } = require("../models/ChatMessage");
 
 const isChat = (value) => value === EVERYONE || /^[0-9a-f]{24}$/.test(value);
 const chatWithRules = [param("with").custom(isChat).withMessage("Choose everyone (all) or one person")];
@@ -21,6 +21,15 @@ const sendMessageRules = [
   body("forward").optional().isObject().withMessage("forward must have from and messageId"),
   body("forward.from").if(body("forward").exists()).custom(isChat).withMessage("forward.from must be a chat"),
   body("forward.messageId").if(body("forward").exists()).isMongoId().withMessage("forward.messageId must be the id of a message"),
+  body("share")
+    .optional()
+    .isObject()
+    .withMessage("share must have kind and id")
+    .bail()
+    .custom((value, { req }) => !req.body.file && !req.body.forward)
+    .withMessage("Send share without file and forward"),
+  body("share.kind").if(body("share").exists()).isIn(Object.keys(SHARED)).withMessage(`share.kind must be one of ${Object.keys(SHARED).join(", ")}`),
+  body("share.id").if(body("share").exists()).isMongoId().withMessage("share.id must be the id of what is shared"),
   body("text")
     .if((value, { req }) => (req.body.file !== true && !req.body.forward) || value !== undefined)
     .isString()

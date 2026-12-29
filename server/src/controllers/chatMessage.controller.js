@@ -74,7 +74,7 @@ module.exports = ({ readable, show, withDetails, readersOf }) => {
       }
       const before = await ChatMessage.findOneAndUpdate(
         { _id: message._id, deletedAt: null },
-        { $set: { deletedAt: new Date(), text: "", forwarded: false, starredBy: [], reactions: [] }, $unset: { file: 1, replyTo: 1, pinnedAt: 1 } },
+        { $set: { deletedAt: new Date(), text: "", forwarded: false, starredBy: [], reactions: [] }, $unset: { file: 1, shared: 1, replyTo: 1, pinnedAt: 1 } },
         { returnDocument: "before" }
       ).lean();
       if (before?.file) await dropFile(before);

@@ -5,6 +5,18 @@ const MAX_CHAT_TEXT = 2000;
 const EVERYONE = "all";
 /** The app shows these six. */
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+/**
+ * What can be shared into a chat: where it is saved, and what its card shows. All of it is open to every member of the
+ * care circle. `only`: what must be true for that; checked when it is sent and each time the card is shown.
+ */
+const SHARED = {
+  MEDICINE: { source: "Medication", fields: ["name", "dosage", "form", "foodTiming", "schedule", "status"] },
+  TASK: { source: "CareTask", fields: ["title", "category", "status", "dueDate", "timeSlot", "exactTime"] },
+  NOTE: { source: "CareNote", fields: ["content", "category", "urgency", "vitalsSnapshot", "createdAt"] },
+  VISIT: { source: "DoctorVisit", fields: ["doctorName", "date", "time", "place", "status"] },
+  DOCUMENT: { source: "CareDocument", fields: ["title", "category", "privacyLevel"], only: { privacyLevel: "CIRCLE_WIDE", isArchived: false } },
+  READING: { source: "VitalReading", fields: ["vitalType", "measurements", "recordedAt", "alertSeverity", "abnormalReasons"], only: { isArchived: false } },
+};
 
 /** One message (text, or one file) in a care circle: to everyone, or private between two people. */
 const chatMessageSchema = new mongoose.Schema({
@@ -27,6 +39,20 @@ const chatMessageSchema = new mongoose.Schema({
         s3Bucket: { type: String, required: true },
         /** A small picture from a video, so nobody has to load the video to see what it is. */
         previewKey: String,
+      },
+      { _id: false }
+    ),
+    default: undefined,
+  },
+  /**
+   * A medicine, task, note, doctor visit, document or reading of this care circle. Only which one: its details are read each time, so the
+   * card never shows an old dose or time. `text` says the same in words, for older apps and notifications.
+   */
+  shared: {
+    type: new mongoose.Schema(
+      {
+        source: { type: String, enum: Object.values(SHARED).map((s) => s.source), required: true },
+        item: { type: mongoose.Schema.Types.ObjectId, refPath: "shared.source", required: true },
       },
       { _id: false }
     ),
@@ -57,4 +83,4 @@ chatMessageSchema.index({ careCircle: 1, starredBy: 1 });
 const chatKey = (me, other) => (other === EVERYONE ? EVERYONE : [String(me), String(other)].sort().join("_"));
 
 module.exports = mongoose.model("ChatMessage", chatMessageSchema);
-Object.assign(module.exports, { MAX_CHAT_TEXT, EVERYONE, REACTIONS, chatKey });
+Object.assign(module.exports, { MAX_CHAT_TEXT, EVERYONE, REACTIONS, SHARED, chatKey });
