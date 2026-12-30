@@ -1,5 +1,5 @@
 /**
- * Emergency QR card: only the patient makes it, what a stranger sees, which papers open, new code and turning off.
+ * Emergency QR card: only the patient makes it, everybody in the family sees it, what a stranger sees, which papers open, new code and turning off.
  * node test-emergency-card.js — uses a temporary database (dropped at the end).
  */
 const path = require("path");
@@ -82,10 +82,16 @@ async function run() {
     await CareDocument.updateOne({ _id: papers.stored }, { storageProvider: "S3", s3Key: "k/stored.pdf", fileUrl: "s3://x" });
     await call("DELETE", `${circle}/documents/${papers.deleted}`, main);
 
-    // Who may make it
-    for (const key of ["main", "second", "family", "helper", "doctor"]) {
-      const all = await Promise.all([call("GET", url, people[key]), call("POST", url, people[key]), call("POST", `${url}/new`, people[key]), call("DELETE", url, people[key])]);
-      check(all.every((r) => r.status === 403), `Not for: ${key}`, all.map((r) => r.status));
+    // Who may make it, and who sees it
+    const others = ["main", "second", "family", "helper", "doctor"];
+    const cannotChange = async (key) => {
+      const all = await Promise.all([call("POST", url, people[key]), call("POST", `${url}/new`, people[key]), call("DELETE", url, people[key])]);
+      check(all.every((r) => r.status === 403), `Cannot make, renew or turn it off: ${key}`, all.map((r) => r.status));
+    };
+    for (const key of others) {
+      await cannotChange(key);
+      const seen = await call("GET", url, people[key]);
+      check(seen.status === 200 && seen.data.card === null && seen.data.info === null, `Before there is a card, no details for: ${key}`, seen);
     }
     check((await call("GET", url)).status === 401, "Not without a login");
 
@@ -96,6 +102,13 @@ async function run() {
     check(two.every((x) => x.status === 201) && codeOf(two[0]) === codeOf(two[1]), "A double tap makes one card", two.map((x) => x.data));
     const code = codeOf(two[0]);
     check(two[0].data.card.url === `https://web.example.com/e/${code}` && code.length === 22, "The link goes to the website", two[0].data.card);
+
+    for (const key of others) {
+      const seen = await call("GET", url, people[key]);
+      check(seen.status === 200 && codeOf(seen) === code, `Sees the same code: ${key}`, seen);
+      check(seen.data.info.documents.map((d) => d.title).sort().join() === "familyPaper,insurance,sos,stored", `Only the patient's emergency papers: ${key}`, seen.data.info.documents);
+      await cannotChange(key);
+    }
 
     // The stranger
     r = await call("GET", `/emergency/${code}`);
@@ -135,8 +148,11 @@ async function run() {
     check((await call("GET", `/emergency/${code}`)).status === 404 && (await call("GET", `/emergency/${next}`)).status === 200, "The old one stops, the new one works");
     await call("PATCH", `${circle}/members/${member}`, main, { role: "FAMILY_MEMBER" });
     check((await call("GET", `/emergency/${next}`)).status === 404, "Nobody is the patient any more: the card is closed");
+    check((await call("GET", url, main)).data.card === null, "The family is not shown a code that does not work");
     await call("PATCH", `${circle}/members/${member}`, main, { role: "CARE_RECEIVER" });
+    check(codeOf(await call("GET", url, people.family)) === next, "The family gets the new code");
     r = await call("DELETE", url, people.patient);
+    check((await call("GET", url, people.family)).data.info === null, "Turned off: nothing for the family either");
     check(r.data.card === null && (await call("GET", `/emergency/${next}`)).status === 404, "Turned off", r);
     r = await call("POST", url, people.patient);
     check(![code, next].includes(codeOf(r)), "Turned on again: another code");

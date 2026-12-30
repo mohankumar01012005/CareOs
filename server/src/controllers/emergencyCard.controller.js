@@ -17,7 +17,7 @@ const {
 const { EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS, S3_DOCUMENT_BUCKET, getPresignedDownloadUrl } = require("../utils/s3.util");
 const { webUrl } = require("../utils/webUrl.util");
 
-/** Emergency QR card: only the patient makes it; whoever scans it sees the emergency page, without a login. */
+/** Emergency QR card: only the patient makes it, everybody in the family can show it; whoever scans it sees the emergency page, without a login. */
 
 const refuse = (res, status, code, message) => res.status(status).json({ success: false, message, code });
 const cardGone = (res) => refuse(res, 404, "CARD_NOT_FOUND", "This emergency card does not work any more.");
@@ -108,6 +108,9 @@ const emergencyInfo = async (circle) => {
   };
 };
 
+/** Somebody uses CareOS as this patient. Without them nobody can turn the card off, so it does not work then. */
+const hasPatient = (careCircle) => CareCircleMember.exists({ careCircle, role: CAREOS_ROLES.CARE_RECEIVER, membershipStatus: MEMBERSHIP_STATUS.ACTIVE });
+
 const loadCircle = (id) => CareCircle.findOne({ _id: id, status: CIRCLE_STATUS.ACTIVE }).populate("careRecipient").lean();
 
 const answer = async (req, res, card, status = 200) => {
@@ -118,10 +121,16 @@ const answer = async (req, res, card, status = 200) => {
   });
 };
 
-/** GET /  `card: null` until the patient makes one; `info` is what the page shows. */
+/**
+ * GET /  `card: null` until the patient makes one; `info` is what the page shows. The others get `info` only with a
+ * card that works: it has papers and numbers that a helper or doctor may not see otherwise, and the patient has not agreed yet.
+ */
 const getCard = async (req, res, next) => {
   try {
-    return await answer(req, res, await EmergencyCard.findOne({ careCircle: req.careCircle._id }).lean());
+    const card = await EmergencyCard.findOne({ careCircle: req.careCircle._id }).lean();
+    const isPatient = req.circleMembership.role === CAREOS_ROLES.CARE_RECEIVER;
+    if (!isPatient && !(card && (await hasPatient(req.careCircle._id)))) return res.json({ success: true, data: { card: null, info: null } });
+    return await answer(req, res, card);
   } catch (error) {
     return next(error);
   }
@@ -184,7 +193,7 @@ const openCard = async (req, res, next) => {
     if (!card) return cardGone(res);
     const [circle, patient] = await Promise.all([
       loadCircle(card.careCircle),
-      CareCircleMember.exists({ careCircle: card.careCircle, role: CAREOS_ROLES.CARE_RECEIVER, membershipStatus: MEMBERSHIP_STATUS.ACTIVE }),
+      hasPatient(card.careCircle),
     ]);
     if (!circle?.careRecipient || !patient) return cardGone(res);
     req.card = card;

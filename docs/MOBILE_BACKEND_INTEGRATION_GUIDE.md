@@ -579,11 +579,11 @@ The patient tells the family with one tap how they are; the family is alerted wh
 
 ### 4.9.10 Emergency QR card (`/api/care-circles/:circleId/emergency-card`)
 
-Only the patient (`CARE_RECEIVER`; everybody else gets 403). The QR code contains `<WEB_APP_URL>/e/<token>`, a public page of the website.
+Every member can `GET` it; only the patient (`CARE_RECEIVER`) can make, renew or turn it off (others get 403). The QR code contains `<WEB_APP_URL>/e/<token>`, a public page of the website.
 
 | Method | Path | Answer |
 |---|---|---|
-| `GET` | `/` | `data: { card: { url, createdAt, lastOpenedAt } or null, info }`. `info` is exactly what the public page shows |
+| `GET` | `/` | `data: { card: { url, createdAt, lastOpenedAt } or null, info }`. `info` is exactly what the public page shows; `null` for everybody but the patient while there is no card |
 | `POST` | `/` | Makes the card, or returns the one that exists. 503 `WEB_URL_NOT_CONFIGURED` when `WEB_APP_URL` is missing online |
 | `POST` | `/new` | New code; the old one stops at once. 404 `CARD_NOT_FOUND` without a card |
 | `DELETE` | `/` | Turns it off |

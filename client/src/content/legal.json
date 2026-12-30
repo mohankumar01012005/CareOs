@@ -63,7 +63,7 @@
       },
       "see": {
         "title": "Who can see it",
-        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it. In the app, a private chat message is shown only to you and the person you write to. The person who sent a message sees when it was seen. They can also see when you last opened the app. Only the family and the patient see the expenses, not helpers and doctors. If the patient makes an emergency QR card, anybody who scans it sees the name, age, photo, blood group, allergies, illnesses, medicines, family phone numbers and the papers marked \"Show in Emergency\", without logging in, until the patient turns it off."
+        "text": "The people in the patient's care group: family, caretakers, helpers and doctors. The main caretaker chooses who joins and can remove them. For each paper you choose who can see it. In the app, a private chat message is shown only to you and the person you write to. The person who sent a message sees when it was seen. They can also see when you last opened the app. Only the family and the patient see the expenses, not helpers and doctors. If the patient makes an emergency QR card, anybody who scans it sees the name, age, photo, blood group, allergies, illnesses, medicines, family phone numbers and the papers marked \"Show in Emergency\", without logging in, until the patient turns it off. Everybody in the care group can open this card in the app too."
       },
       "companies": {
         "title": "Companies that help us run the app",
@@ -158,7 +158,7 @@
       },
       "see": {
         "title": "इसे कौन देख सकता है",
-        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे। ऐप में निजी चैट संदेश सिर्फ़ आपको और जिसे आप लिखते हैं उसे दिखता है। संदेश भेजने वाला देख सकता है कि संदेश देखा गया या नहीं। वे यह भी देख सकते हैं कि आपने ऐप आख़िरी बार कब खोला। खर्च सिर्फ़ परिवार और मरीज़ देखते हैं, सहायक और डॉक्टर नहीं। अगर मरीज़ इमरजेंसी QR कार्ड बनाता है, तो उसे स्कैन करने वाला कोई भी व्यक्ति बिना लॉग इन किए नाम, उम्र, फ़ोटो, ब्लड ग्रुप, एलर्जी, बीमारियाँ, दवाइयाँ, परिवार के फ़ोन नंबर और \"आपातकाल में दिखाएँ\" वाले कागज़ देख सकता है, जब तक मरीज़ उसे बंद न करे।"
+        "text": "मरीज़ के देखभाल समूह के लोग: परिवार, देखभाल करने वाले, सहायक और डॉक्टर। मुख्य देखभालकर्ता तय करते हैं कि कौन जुड़े, और किसी को हटा भी सकते हैं। हर कागज़ के लिए आप चुनते हैं कि उसे कौन देखे। ऐप में निजी चैट संदेश सिर्फ़ आपको और जिसे आप लिखते हैं उसे दिखता है। संदेश भेजने वाला देख सकता है कि संदेश देखा गया या नहीं। वे यह भी देख सकते हैं कि आपने ऐप आख़िरी बार कब खोला। खर्च सिर्फ़ परिवार और मरीज़ देखते हैं, सहायक और डॉक्टर नहीं। अगर मरीज़ इमरजेंसी QR कार्ड बनाता है, तो उसे स्कैन करने वाला कोई भी व्यक्ति बिना लॉग इन किए नाम, उम्र, फ़ोटो, ब्लड ग्रुप, एलर्जी, बीमारियाँ, दवाइयाँ, परिवार के फ़ोन नंबर और \"आपातकाल में दिखाएँ\" वाले कागज़ देख सकता है, जब तक मरीज़ उसे बंद न करे। देखभाल समूह के सभी लोग भी यह कार्ड ऐप में खोल सकते हैं।"
       },
       "companies": {
         "title": "ऐप चलाने में मदद करने वाली कंपनियाँ",

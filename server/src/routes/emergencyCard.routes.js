@@ -6,10 +6,11 @@ const { verifyCircleMembership, requireCircleRole } = require("../middleware/cir
 const validate = require("../middleware/validate.middleware");
 const { circleIdParamValidationRules } = require("../validators/careCircle.validator");
 
-/** /api/care-circles/:circleId/emergency-card — only the patient. */
+/** /api/care-circles/:circleId/emergency-card — everybody in the family sees it; only the patient makes, renews and turns it off. */
 const cardRoutes = express.Router({ mergeParams: true });
-cardRoutes.use(authenticate, circleIdParamValidationRules, validate, verifyCircleMembership, requireCircleRole([CAREOS_ROLES.CARE_RECEIVER]));
+cardRoutes.use(authenticate, circleIdParamValidationRules, validate, verifyCircleMembership);
 cardRoutes.get("/", card.getCard);
+cardRoutes.use(requireCircleRole([CAREOS_ROLES.CARE_RECEIVER]));
 cardRoutes.post("/", card.createCard);
 cardRoutes.post("/new", card.renewCard);
 cardRoutes.delete("/", card.deleteCard);
