@@ -36,6 +36,20 @@ export function describeNotification({ type, data = {} }) {
       const did = { ADDED: 'added', STOPPED: 'stopped' }[data.change] || 'changed';
       return { title: `${who} ${did} a medicine`, detail: data.medicines, icon: 'medication', path: '/medicines' };
     }
+    case 'CHECK_IN': {
+      const text = {
+        OK: 'is OK today',
+        UNWELL: 'does not feel well',
+        CALL_ME: 'asks for a call',
+        COME: 'asks somebody to come',
+        NEED_THINGS: 'needs something',
+      }[data.feeling];
+      return text ? { title: `${patient} ${text}`, detail: null, icon: data.feeling === 'OK' ? 'check_circle' : 'call', path: '/dashboard' } : null;
+    }
+    case 'CHECK_IN_MISSED':
+      return { title: `${patient} has not said "I am OK" by ${clock(data.time)}`, detail: 'Please call', icon: 'call', path: '/dashboard' };
+    case 'CHECK_IN_REMINDER':
+      return { title: 'How are you today?', detail: 'Tap "I am OK today" in the phone app', icon: 'check_circle', path: '/dashboard' };
     case 'WITH_PATIENT_ASK':
       return { title: `${who} is with the patient and asks to mark the daily routine`, detail: 'Answer in the phone app', icon: 'groups', path: '/dashboard' };
     case 'WITH_PATIENT_ANSWER':

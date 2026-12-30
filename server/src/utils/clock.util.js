@@ -19,4 +19,7 @@ const formatDay = (date, language = "en") => {
   return `${day} ${(MONTHS[language] || MONTHS.en)[month - 1]}`;
 };
 
-module.exports = { formatClock, formatDay };
+/** "YYYY-MM-DD" in India, which has no daylight saving. */
+const istDate = (moment = Date.now()) => new Date(new Date(moment).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
+module.exports = { formatClock, formatDay, istDate };

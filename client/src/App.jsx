@@ -27,6 +27,7 @@ import { HealthPage } from './pages/health/HealthPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { LegalPage } from './pages/legal/LegalPage';
+import { EmergencyCardPage } from './pages/emergency/EmergencyCardPage';
 import { NotFoundPage } from './pages/errors/NotFoundPage';
 import { ForbiddenPage } from './pages/errors/ForbiddenPage';
 
@@ -36,6 +37,8 @@ export default function App() {
       {/* Public, for everyone */}
       <Route path="/terms" element={<LegalPage tab="terms" />} />
       <Route path="/privacy" element={<LegalPage tab="privacy" />} />
+      {/* The patient's emergency QR code */}
+      <Route path="/e/:token" element={<EmergencyCardPage />} />
 
       {/* Guest / Auth Routes */}
       <Route element={<AuthLayout />}>

@@ -255,6 +255,8 @@ router.use("/:circleId/health", healthTrackerRoutes);
 router.use("/:circleId/visits", require("./doctorVisit.routes"));
 router.use("/:circleId/expenses", require("./expense.routes"));
 router.use("/:circleId/routine", require("./routine.routes"));
+router.use("/:circleId/checkin", require("./checkIn.routes"));
+router.use("/:circleId/emergency-card", require("./emergencyCard.routes").cardRoutes);
 
 // Ask the family for help (see sos.controller.js)
 router.use("/:circleId/sos", sosRoutes);

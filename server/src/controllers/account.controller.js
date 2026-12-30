@@ -18,6 +18,9 @@ const Medication = require("../models/Medication");
 const MedicinePhoto = require("../models/MedicinePhoto");
 const PatientPhoto = require("../models/PatientPhoto");
 const Notification = require("../models/Notification");
+const CheckIn = require("../models/CheckIn");
+const CheckInPlan = require("../models/CheckInPlan");
+const EmergencyCard = require("../models/EmergencyCard");
 const RoutineEntry = require("../models/RoutineEntry");
 const RoutinePlan = require("../models/RoutinePlan");
 const ReminderSms = require("../models/ReminderSms");
@@ -94,6 +97,9 @@ const CIRCLE_DATA_MODELS = [
   MedicinePhoto,
   Notification,
   PatientPhoto,
+  CheckIn,
+  CheckInPlan,
+  EmergencyCard,
   RoutineEntry,
   RoutinePlan,
   SosAlert,

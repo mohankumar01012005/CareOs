@@ -563,6 +563,38 @@ One record per patient. Every member reads it; only people **with the patient** 
 | `TOILET` | – | `URINE`, `NORMAL`, `LOOSE`, `HARD` |
 | `WALK` | – | `M10`, `M20`, `M30`, `M60` (minutes) |
 
+### 4.9.9 "I am OK today" (`/api/care-circles/:circleId/checkin`)
+
+The patient tells the family with one tap how they are; the family is alerted when nothing came by a set time. Every member reads it. Days and times are Indian ones. Entries are deleted after 30 days. Section `checkin` in `/changes`.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/` | – | `data: { today, entries, plan: { on, time, editVersion }, hasPatient }`. Entries of the last 7 days, newest first: `{ id, feeling, at, date }`. `hasPatient`: somebody uses CareOS with the role `CARE_RECEIVER` |
+| `POST` | `/` | `{ id?, feeling, at? }` | Only the patient. `feeling`: `OK`, `UNWELL`, `CALL_ME`, `COME`, `NEED_THINGS`. 201 `data: { entry }`; 200 without a new alert for the same `id`, a second `OK` in a row on one day, or the same request within 10 minutes |
+| `PUT` | `/plan` | `{ on, time, editVersion? }` | Caretakers and patient. `time` from `"06:00"` to `"19:59"`. 409 `EDIT_CONFLICT` |
+
+- Each new message: push + bell entry `CHECK_IN` (`data.feeling`) to family, caretakers and helpers, not doctors. No push when it reaches the server more than 12 hours late. Everything but `OK` uses the Android channel `check_in`.
+- The first message ever turns the plan on (10:00). Families that never used it get no alerts.
+- `src/jobs/checkIns.js` (every 15 minutes, with the missed doses): `CHECK_IN_REMINDER` to the patient one hour before the time, `CHECK_IN_MISSED` to family, caretakers and helpers after it, each once a day and only when no message came that day.
+
+### 4.9.10 Emergency QR card (`/api/care-circles/:circleId/emergency-card`)
+
+Only the patient (`CARE_RECEIVER`; everybody else gets 403). The QR code contains `<WEB_APP_URL>/e/<token>`, a public page of the website.
+
+| Method | Path | Answer |
+|---|---|---|
+| `GET` | `/` | `data: { card: { url, createdAt, lastOpenedAt } or null, info }`. `info` is exactly what the public page shows |
+| `POST` | `/` | Makes the card, or returns the one that exists. 503 `WEB_URL_NOT_CONFIGURED` when `WEB_APP_URL` is missing online |
+| `POST` | `/new` | New code; the old one stops at once. 404 `CARD_NOT_FOUND` without a card |
+| `DELETE` | `/` | Turns it off |
+
+**Public, no login:**
+
+- `GET /api/emergency/:token` → `data: { info: { name, photo, age, gender, bloodGroup, allergies, conditions, contacts[] { name, relationship, role, phone }, medicines[] { name, dosage, frequency, slots }, documents[] { id, title, category, issuedDate } } }`. Contacts: emergency contact, caretakers, family (not helpers and doctors), each number once.
+- `GET /api/emergency/:token/documents/:docId` → 302 to the file (link works 15 minutes). Written into the history of the document as `EMERGENCY_ACCESS`.
+- Documents: only those marked for emergencies **and** visible to the patient. Never `CARETAKERS_ONLY`, `DOCTOR_AND_CARETAKERS`, `PERSONAL`, infected or deleted ones.
+- 404 `CARD_NOT_FOUND`: wrong code, turned off, renewed, or nobody uses CareOS as the patient any more.
+
 ### 4.9.6 Chat (`/api/care-circles/:circleId/chat`, all members)
 
 Text messages and files. `:with` is `all` (everyone in the care circle) or the user id of one person (private: only the two of them get it from the API, not the main caretaker either).

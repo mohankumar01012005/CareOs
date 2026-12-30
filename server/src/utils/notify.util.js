@@ -17,6 +17,19 @@ const PUSH_BATCH = 100;
 
 const PUSH_TEXT = {
   en: {
+    CHECK_IN: [
+      "Daily message",
+      (d) =>
+        ({
+          OK: `👍 ${d.patientName} is OK today.`,
+          UNWELL: `${d.patientName} does not feel well. Please call.`,
+          CALL_ME: `${d.patientName} asks you to call.`,
+          COME: `${d.patientName} asks somebody to come.`,
+          NEED_THINGS: `${d.patientName} needs something. Please call.`,
+        })[d.feeling],
+    ],
+    CHECK_IN_MISSED: ["No message yet today", (d) => `${d.patientName} has not said "I am OK" by ${formatClock(d.time)}. Please call.`],
+    CHECK_IN_REMINDER: ["Good morning", () => `How are you today? Tap "I am OK today" so your family knows.`],
     WITH_PATIENT_ASK: ["Daily routine", (d) => `${d.actorName} is with ${d.patientName} and asks to mark meals and water. Please answer in CareOS.`],
     WITH_PATIENT_ANSWER: ["Daily routine", (d) => ({ ALWAYS: `You can now mark ${d.patientName}'s meals, water and daily routine.`, TODAY: `You can mark ${d.patientName}'s meals, water and daily routine today.`, OFF: `${d.patientName}'s daily routine: you can see it, but not mark it now.` })[d.mode]],
     CHAT_MESSAGE: ["New message", (d) => (d.chatId === "all" ? `${d.actorName} wrote to everyone in ${d.patientName}'s group.` : `${d.actorName} sent you a message.`)],
@@ -63,6 +76,19 @@ const PUSH_TEXT = {
     ],
   },
   hi: {
+    CHECK_IN: [
+      "रोज़ का संदेश",
+      (d) =>
+        ({
+          OK: `👍 ${d.patientName} आज ठीक हैं।`,
+          UNWELL: `${d.patientName} की तबीयत ठीक नहीं है। कृपया फ़ोन करें।`,
+          CALL_ME: `${d.patientName} चाहते हैं कि आप फ़ोन करें।`,
+          COME: `${d.patientName} चाहते हैं कि कोई उनके पास आए।`,
+          NEED_THINGS: `${d.patientName} को कुछ चाहिए। कृपया फ़ोन करें।`,
+        })[d.feeling],
+    ],
+    CHECK_IN_MISSED: ["आज अभी तक कोई संदेश नहीं", (d) => `${d.patientName} ने ${formatClock(d.time)} तक "मैं ठीक हूँ" नहीं बताया है। कृपया फ़ोन करें।`],
+    CHECK_IN_REMINDER: ["सुप्रभात", () => `आज आप कैसे हैं? "आज मैं ठीक हूँ" दबाएँ, ताकि परिवार को पता चले।`],
     WITH_PATIENT_ASK: ["रोज़ की दिनचर्या", (d) => `${d.actorName} अभी ${d.patientName} के साथ हैं और खाना-पानी दर्ज करना चाहते हैं। कृपया CareOS में जवाब दें।`],
     WITH_PATIENT_ANSWER: ["रोज़ की दिनचर्या", (d) => ({ ALWAYS: `अब आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, TODAY: `आज आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, OFF: `${d.patientName} की दिनचर्या: आप देख सकते हैं, पर अभी दर्ज नहीं कर सकते।` })[d.mode]],
     CHAT_MESSAGE: ["नया संदेश", (d) => (d.chatId === "all" ? `${d.actorName} ने ${d.patientName} के समूह में सबको संदेश भेजा है।` : `${d.actorName} ने आपको संदेश भेजा है।`)],
@@ -109,6 +135,19 @@ const PUSH_TEXT = {
     ],
   },
   te: {
+    CHECK_IN: [
+      "రోజువారీ సందేశం",
+      (d) =>
+        ({
+          OK: `👍 ${d.patientName} ఈరోజు బాగున్నారు.`,
+          UNWELL: `${d.patientName} కు ఒంట్లో బాగాలేదు. దయచేసి కాల్ చేయండి.`,
+          CALL_ME: `${d.patientName} మిమ్మల్ని కాల్ చేయమంటున్నారు.`,
+          COME: `${d.patientName} ఎవరైనా రావాలని అడుగుతున్నారు.`,
+          NEED_THINGS: `${d.patientName} కు ఏదో కావాలి. దయచేసి కాల్ చేయండి.`,
+        })[d.feeling],
+    ],
+    CHECK_IN_MISSED: ["ఈరోజు ఇంకా సందేశం లేదు", (d) => `${d.patientName} ${formatClock(d.time)} వరకు "నేను బాగున్నాను" అని చెప్పలేదు. దయచేసి కాల్ చేయండి.`],
+    CHECK_IN_REMINDER: ["శుభోదయం", () => `ఈరోజు మీరు ఎలా ఉన్నారు? కుటుంబానికి తెలిసేలా "ఈరోజు నేను బాగున్నాను" నొక్కండి.`],
     WITH_PATIENT_ASK: ["రోజువారీ దినచర్య", (d) => `${d.actorName} ఇప్పుడు ${d.patientName} దగ్గర ఉన్నారు, భోజనం, నీళ్లు గుర్తించడానికి అడుగుతున్నారు. దయచేసి CareOSలో సమాధానం ఇవ్వండి.`],
     WITH_PATIENT_ANSWER: ["రోజువారీ దినచర్య", (d) => ({ ALWAYS: `ఇప్పుడు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, TODAY: `ఈరోజు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, OFF: `${d.patientName} దినచర్య: మీరు చూడవచ్చు, కానీ ఇప్పుడు గుర్తించలేరు.` })[d.mode]],
     CHAT_MESSAGE: ["కొత్త మెసేజ్", (d) => (d.chatId === "all" ? `${d.patientName} గ్రూప్‌లో ${d.actorName} అందరికీ మెసేజ్ పంపారు.` : `${d.actorName} మీకు మెసేజ్ పంపారు.`)],
@@ -155,6 +194,19 @@ const PUSH_TEXT = {
     ],
   },
   ta: {
+    CHECK_IN: [
+      "தினசரி செய்தி",
+      (d) =>
+        ({
+          OK: `👍 ${d.patientName} இன்று நலமாக இருக்கிறார்.`,
+          UNWELL: `${d.patientName} க்கு உடல்நிலை சரியில்லை. அழைக்கவும்.`,
+          CALL_ME: `${d.patientName} உங்களை அழைக்கச் சொல்கிறார்.`,
+          COME: `${d.patientName} யாராவது வர வேண்டும் என்று கேட்கிறார்.`,
+          NEED_THINGS: `${d.patientName} க்கு ஏதோ வேண்டும். அழைக்கவும்.`,
+        })[d.feeling],
+    ],
+    CHECK_IN_MISSED: ["இன்று இன்னும் செய்தி இல்லை", (d) => `${d.patientName} ${formatClock(d.time)} வரை "நான் நலம்" என்று சொல்லவில்லை. அழைக்கவும்.`],
+    CHECK_IN_REMINDER: ["காலை வணக்கம்", () => `இன்று எப்படி இருக்கிறீர்கள்? குடும்பத்துக்குத் தெரிய "இன்று நான் நலம்" என்பதைத் தட்டவும்.`],
     WITH_PATIENT_ASK: ["தினசரி வழக்கம்", (d) => `${d.actorName} இப்போது ${d.patientName} உடன் இருக்கிறார், உணவு, தண்ணீரைக் குறிக்கக் கேட்கிறார். CareOS இல் பதில் சொல்லவும்.`],
     WITH_PATIENT_ANSWER: ["தினசரி வழக்கம்", (d) => ({ ALWAYS: `இனி நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, TODAY: `இன்று நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, OFF: `${d.patientName} இன் தினசரி வழக்கம்: நீங்கள் பார்க்கலாம், ஆனால் இப்போது குறிக்க முடியாது.` })[d.mode]],
     CHAT_MESSAGE: ["புதிய செய்தி", (d) => (d.chatId === "all" ? `${d.patientName} குழுவில் ${d.actorName} அனைவருக்கும் செய்தி அனுப்பினார்.` : `${d.actorName} உங்களுக்குச் செய்தி அனுப்பினார்.`)],
@@ -201,6 +253,19 @@ const PUSH_TEXT = {
     ],
   },
   kn: {
+    CHECK_IN: [
+      "ದೈನಂದಿನ ಸಂದೇಶ",
+      (d) =>
+        ({
+          OK: `👍 ${d.patientName} ಇಂದು ಚೆನ್ನಾಗಿದ್ದಾರೆ.`,
+          UNWELL: `${d.patientName} ಅವರಿಗೆ ಹುಷಾರಿಲ್ಲ. ದಯವಿಟ್ಟು ಕರೆ ಮಾಡಿ.`,
+          CALL_ME: `${d.patientName} ನಿಮಗೆ ಕರೆ ಮಾಡಲು ಹೇಳುತ್ತಿದ್ದಾರೆ.`,
+          COME: `${d.patientName} ಯಾರಾದರೂ ಬರಬೇಕೆಂದು ಕೇಳುತ್ತಿದ್ದಾರೆ.`,
+          NEED_THINGS: `${d.patientName} ಅವರಿಗೆ ಏನೋ ಬೇಕು. ದಯವಿಟ್ಟು ಕರೆ ಮಾಡಿ.`,
+        })[d.feeling],
+    ],
+    CHECK_IN_MISSED: ["ಇಂದು ಇನ್ನೂ ಸಂದೇಶ ಇಲ್ಲ", (d) => `${d.patientName} ${formatClock(d.time)} ರವರೆಗೆ "ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ" ಎಂದು ಹೇಳಿಲ್ಲ. ದಯವಿಟ್ಟು ಕರೆ ಮಾಡಿ.`],
+    CHECK_IN_REMINDER: ["ಶುಭೋದಯ", () => `ಇಂದು ನೀವು ಹೇಗಿದ್ದೀರಿ? ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಯಲು "ಇಂದು ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ" ಒತ್ತಿ.`],
     WITH_PATIENT_ASK: ["ದಿನಚರಿ", (d) => `${d.actorName} ಈಗ ${d.patientName} ಜೊತೆ ಇದ್ದಾರೆ, ಊಟ, ನೀರು ಗುರುತಿಸಲು ಕೇಳುತ್ತಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ಉತ್ತರಿಸಿ.`],
     WITH_PATIENT_ANSWER: ["ದಿನಚರಿ", (d) => ({ ALWAYS: `ಈಗ ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, TODAY: `ಇಂದು ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, OFF: `${d.patientName} ಅವರ ದಿನಚರಿ: ನೀವು ನೋಡಬಹುದು, ಆದರೆ ಈಗ ಗುರುತಿಸಲಾಗದು.` })[d.mode]],
     CHAT_MESSAGE: ["ಹೊಸ ಸಂದೇಶ", (d) => (d.chatId === "all" ? `${d.patientName} ಗುಂಪಿನಲ್ಲಿ ${d.actorName} ಎಲ್ಲರಿಗೂ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.` : `${d.actorName} ನಿಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.`)],
@@ -260,7 +325,9 @@ const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDIC
  * Android channels with their own sound and vibration, made by the app. Versions that do not have one use their default.
  * An SOS rings like an alarm for two minutes on app 1.3.0 and later (modules/sos-alarm in the app).
  */
-const PUSH_CHANNEL = { SOS: "sos", DOSE_MISSED: "dose_missed" };
+const PUSH_CHANNEL = { SOS: "sos", DOSE_MISSED: "dose_missed", CHECK_IN_MISSED: "check_in" };
+/** "I am OK" is good news and rings like any other message; the rest should not be overlooked. */
+const channelOf = ({ type, data }) => PUSH_CHANNEL[type] || (type === "CHECK_IN" && data.feeling !== "OK" ? "check_in" : "family");
 
 /** "Amlodipine 5mg" — without repeating the dose when the name already has it ("Metformin 500mg"). */
 const medicineLabel = ({ name, dosage }) => {
@@ -283,7 +350,7 @@ const sendPush = async (saved) => {
         body: body(n.data),
         sound: "default",
         priority: "high",
-        channelId: PUSH_CHANNEL[n.type] || "family",
+        channelId: channelOf(n),
         data: {
           ...(n._id && { id: n._id.toString() }),
           ...(PUSH_TYPE[n.type] || { type: n.type }),
@@ -485,8 +552,28 @@ const notifyExpense = async ({ careCircle, actor, entry, payerName, receiverName
   }
 };
 
+/** The patient tapped "I am OK today" or one of the other messages: family, caretakers and helpers. */
+const notifyCheckIn = async ({ careCircle, actor, feeling }) => {
+  try {
+    await notifyUsers({ userIds: await activeMemberIds(careCircle._id, CARERS), careCircle, actor, type: "CHECK_IN", data: { feeling } });
+  } catch (error) {
+    console.error("Notification failed: CHECK_IN", error.name);
+  }
+};
+
+/** Nothing from the patient by the family's time. */
+const notifyCheckInMissed = ({ careCircle, date, time }) =>
+  notifyOnce({ careCircle, type: "CHECK_IN_MISSED", key: `checkin|${careCircle._id}|${date}`, data: { date, time } });
+
+/** A friendly nudge for the patient, before the family is told. */
+const remindCheckIn = ({ careCircle, date, time }) =>
+  notifyOnce({ careCircle, type: "CHECK_IN_REMINDER", who: CAREOS_ROLES.CARE_RECEIVER, key: `checkinReminder|${careCircle._id}|${date}`, data: { date, time } });
+
 module.exports = {
   PUSH_TEXT,
+  notifyCheckIn,
+  notifyCheckInMissed,
+  remindCheckIn,
   notifyExpense,
   medicineLabel,
   notifyDoseMissed,
