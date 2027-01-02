@@ -15,7 +15,7 @@ const mongoose = require("mongoose");
  * Care Circle memberships, roles, and granular permissions are managed in circle membership schemas.
  */
 
-// Accounts made with a phone number have no email. The email index is unique, so they get a made-up one
+// Accounts made with a phone number (and some made with Facebook) have no email. The email index is unique, so they get a made-up one
 // that is never shown or written to.
 const PLACEHOLDER_DOMAIN = "@phone.careos.invalid";
 
@@ -50,6 +50,10 @@ const userSchema = new mongoose.Schema(
     googleId: {
       type: String,
     },
+    // The same for Facebook. The number is only valid for our own Facebook app.
+    facebookId: {
+      type: String,
+    },
     // Text me (on loginPhone) when a medicine stays unmarked. Off until the person turns it on.
     smsReminders: {
       type: Boolean,
@@ -60,7 +64,7 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    // False = made with a phone number or Google, so nobody knows a password.
+    // False = made with a phone number, Google or Facebook, so nobody knows a password.
     hasPassword: {
       type: Boolean,
       default: true,
@@ -113,6 +117,8 @@ const userSchema = new mongoose.Schema(
         delete ret.__v;
         ret.googleLogin = Boolean(ret.googleId);
         delete ret.googleId;
+        ret.facebookLogin = Boolean(ret.facebookId);
+        delete ret.facebookId;
         delete ret.passwordHash;
         delete ret.passwordChangedAt;
         return ret;
@@ -124,6 +130,8 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ loginPhone: 1 }, { unique: true, partialFilterExpression: { loginPhone: { $type: "string" } } });
 
 userSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: "string" } } });
+
+userSchema.index({ facebookId: 1 }, { unique: true, partialFilterExpression: { facebookId: { $type: "string" } } });
 
 userSchema.statics.placeholderEmail = (id) => `${id}${PLACEHOLDER_DOMAIN}`;
 

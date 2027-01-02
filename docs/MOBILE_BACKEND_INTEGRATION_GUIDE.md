@@ -191,6 +191,7 @@ node test-rbac.js                  # 6-role permission matrix & security boundar
 | `MAX_DOCUMENT_FILE_SIZE_MB` | `15` | Maximum upload size in MB (defaults to 15MB) |
 | `PRESIGNED_URL_EXPIRES_SECONDS` | `300` | Standard download link expiry (5 minutes) |
 | `EMERGENCY_PRESIGNED_URL_EXPIRES_SECONDS` | `900` | Emergency document download link expiry (15 minutes) |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | (blank) | Audio and video calls (4.9.11). Blank = calls are off and hidden. Check with `node scripts/check-calls.js` |
 | `USE_MOCK_S3` | `false` | When `true`, S3 uploads and presigned URLs run in local simulation mode |
 
 #### Frontend Environment Variables (`client/.env`)
@@ -351,7 +352,7 @@ The backend implements **70 distinct endpoints**. Below is the complete catalog 
 
 | Method | Path | Auth | Body | Success | Errors |
 |---|---|---|---|---|---|
-| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, googleLogin, smsReminders, weeklyEmail }`. Hide phone login when false, or when an older server answers 404 | – |
+| `GET` | `/api/auth/options` | Public | – | `data: { phoneLogin, googleLogin, facebookLogin, smsReminders, weeklyEmail }`. Hide phone login when false, or when an older server answers 404 | – |
 | `POST` | `/api/auth/phone/send-code` | Public | `{ phone }` | `data: { expiresInMinutes, resendAfterSeconds }`. 6 digits, 10 min; max 1 per minute and 6 per day per number, `SMS_DAILY_LIMIT` for the server | 400, 429 (`PHONE_CODE_LIMIT`), 503 (`SMS_NOT_CONFIGURED`, `SMS_SEND_FAILED`) |
 | `POST` | `/api/auth/phone/verify` | Public | `{ phone, code }` | Known number: `data: { user, tokens }`. New number: `data: { isNew: true, signupToken, hasEmailAccount }` | 400 (`PHONE_CODE_INVALID`; 5 tries per code), 403 |
 | `POST` | `/api/auth/phone/register` | Public | `{ signupToken, name, termsVersion? }` (token works 30 min) | 201 `data: { user, tokens }` | 400, 401 (`PHONE_SIGNUP_EXPIRED`) |
@@ -372,6 +373,15 @@ Off until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` a
 | `POST` | `/api/auth/google/link` | Public | `{ ticket, secret, password }`: the email already has an account with this password | `data: { user, tokens }` | 400 (`PASSWORD_INCORRECT`, 5 tries) |
 
 `user.googleLogin` is true once connected. Accounts made with Google have `hasPassword: false` (forgot password sets one); they delete their account with `{ googleTicket, googleSecret }` from a new Google login (400 `GOOGLE_ACCOUNT_WRONG` for another Google account).
+
+#### Facebook login
+
+Off until `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` and `FACEBOOK_REDIRECT_URI` are set (check: `node scripts/check-facebook.js`). The same five addresses and steps as Google, with `facebook` instead of `google`: `/api/auth/facebook/start`, `/callback`, `/exchange`, `/register`, `/link`. `returnTo` is `careosmobile://facebook-login` or `<website>/facebook-login`, and error codes start with `FACEBOOK_`. Differences:
+
+- `email` in `{ next: "register" }` can be `null`: some Facebook accounts have no email, or the person did not share it. The account then has no email, like one made with a phone number.
+- `user.facebookLogin` is true once connected. Deleting an account without a password takes `{ facebookTicket, facebookSecret }`.
+
+Google and Facebook both answer 409 `USE_OTHER_LOGIN` with `data: { provider: "Google" | "Facebook" | null }` when the email belongs to an account that was made with the other one and has no password.
 
 ### 4.2.1 Notifications (`/api/notifications`)
 All need a Bearer token. Entries are kept for 30 days. Types: `TASK_ASSIGNED` (to the assignee), `NOTE_URGENT` and `VITAL_ABNORMAL` (everyone except the patient), `MEMBER_JOINED` (caretakers), `DOSE_MISSED` (everyone except the patient and doctors; `data.time` "HH:MM", `data.medicines`), `STOCK_LOW` (a medicine is finishing or finished) and `VISIT_SOON` (doctor visit today or tomorrow; `data.visitId`, `data.date`, `data.time`, `data.when` `TODAY` / `TOMORROW`; the patient gets it too), `MEDICINE_CHANGED` (caretakers, when the patient adds, changes or stops a medicine; `data.medicineId`, `data.medicines`, `data.change` `ADDED` / `CHANGED` / `STOPPED`; its push has `data.type` `MEDICINE` so older apps open Medicines), `EXPENSE_ADDED` (family and patient, never helpers and doctors; `data.expenseId`, `data.amount` in paise, `data.category`, `data.payerName`; with `data.receiverName` it is money given back and only the two people get it; the push has no amount). The person who did the action is never notified.
@@ -645,6 +655,28 @@ Text messages and files. `:with` is `all` (everyone in the care circle) or the u
 ### 4.9.3 SMS follow-up for a missed dose
 
 The missed-dose job also texts people who set `smsReminders` (verified number; not the patient or doctor) when a dose is still not marked 90 minutes late: one text per person and medicine time, at most 6 a day per person and `SMS_REMINDER_DAILY_LIMIT` for the server. Off until `MSG91_REMINDER_TEMPLATE_ID` is set (template with `##patient##` and `##time##`).
+
+### 4.9.11 Audio and video calls (`/api/care-circles/:circleId/calls`, all members)
+
+This server knows who is called and who answered. Sound and picture go from phone to phone through LiveKit and are never recorded. `GET /api/auth/options` has `calls: true` when it is set up; otherwise starting and answering give 503 `CALLS_NOT_CONFIGURED`.
+
+| Method | Path | Body / query | Result |
+|---|---|---|---|
+| `POST` | `/` | `{ with: "all" \| user id, video }` | 201 `data: { call, room: { url, token } }`; 200 when this call is already going on (then you are in it). 409 `PERSON_BUSY` (they see a missed call), 404 `CALL_NOBODY` |
+| `GET` | `/` | `?before=<call id>` | My calls, newest first, 30 at a time: `data: { calls, hasMore }`. Kept 30 days |
+| `GET` | `/open` | – | Calls that ring for me and the group call I can join. Each has a `slip` for the phone |
+| `GET` | `/:id` | – | `data: { call }` |
+| `POST` | `/:id/answer` | – | `data: { call, room }`. Also to come back, or to join a group call later. 410 `CALL_OVER` |
+| `POST` | `/:id/decline` | – | Not taken |
+| `POST` | `/:id/leave` | – | Hang up. Before anybody answered it stops the ringing |
+| `POST` | `/:id/alive` | – | Every 20 seconds during the call; who is silent for 75 seconds has left |
+
+- `call`: `id, circleId, video, everyone, startedBy, people[] { id, name, profilePhoto, state, ringing }, createdAt, answeredAt, endedAt, ringSeconds`. `state`: `RINGING`, `JOINED`, `DECLINED`, `MISSED`, `BUSY`, `LEFT`.
+- It rings for 45 seconds. With two people it is over when one leaves; in a group the others go on. Roles do not matter: every member can call every other member, and a call to everyone rings for all of them, doctors too. Nobody can be in two calls.
+- `room` is for LiveKit (`livekit-client`); the ticket is for this person and this call only and is valid for 10 minutes to come in.
+- Pushes: `CALL` (with `slip`, `seconds`, `video`, `everyone`), `CALL_STOPPED` (answered or declined on another phone, or the caller gave up) and `CALL_MISSED` (also in the bell list). Section `calls` in `/changes`.
+- `POST /api/notifications/call` `{ call: slip, action: "ringing" | "accepting" | "decline" }`, no login: the phone itself while the app is closed. A slip cannot answer a call. Returns `data: { ringing, missed, photo }`.
+- Test: `server/test-calls.js`.
 
 ### 4.10 Entries saved on the phone without internet
 

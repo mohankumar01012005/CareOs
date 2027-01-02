@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
-import { GoogleButton } from '../../components/auth/GoogleButton';
+import { SocialButtons } from '../../components/auth/SocialButton';
 import { PhoneLogin } from '../../components/auth/PhoneLogin';
 import { usePhoneLoginAvailable } from '../../hooks/usePhoneLoginAvailable';
 
@@ -157,7 +157,7 @@ export function LoginPage() {
       </form>
       )}
 
-      <GoogleButton from={from} className="mt-4" />
+      <SocialButtons from={from} className="mt-4" />
 
       {phoneLogin && (
         <Button

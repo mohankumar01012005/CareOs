@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER", "VISIT_REQUEST", "VISIT_REPLY", "MEDICINE_CHANGED", "EXPENSE_ADDED", "WITH_PATIENT_ASK", "WITH_PATIENT_ANSWER", "CHECK_IN", "CHECK_IN_MISSED", "CHECK_IN_REMINDER"];
+const NOTIFICATION_TYPES = ["TASK_ASSIGNED", "NOTE_URGENT", "VITAL_ABNORMAL", "MEMBER_JOINED", "DOSE_MISSED", "STOCK_LOW", "VISIT_SOON", "SOS", "SOS_OVER", "VISIT_REQUEST", "VISIT_REPLY", "MEDICINE_CHANGED", "EXPENSE_ADDED", "WITH_PATIENT_ASK", "WITH_PATIENT_ANSWER", "CHECK_IN", "CHECK_IN_MISSED", "CHECK_IN_REMINDER", "CALL_MISSED"];
 const KEEP_DAYS = 30;
 
 /**
@@ -36,6 +36,10 @@ const notificationSchema = new mongoose.Schema(
       mode: { type: String, enum: ["ALWAYS", "TODAY", "OFF", null], default: null }, // WITH_PATIENT_ANSWER
       feeling: { type: String, default: null }, // CHECK_IN: what the patient tapped
       time: { type: String, default: null }, // "HH:MM"
+      // CALL_MISSED
+      callId: { type: String, default: null },
+      video: { type: Boolean, default: null },
+      everyone: { type: Boolean, default: null },
       visitId: { type: String, default: null },
       date: { type: String, default: null }, // "YYYY-MM-DD"
       when: { type: String, enum: ["TODAY", "TOMORROW", null], default: null },

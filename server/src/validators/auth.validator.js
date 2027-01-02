@@ -149,13 +149,14 @@ const phoneRegisterValidationRules = [
     .withMessage("Name must be between 2 and 100 characters"),
 ];
 
-const googleTicketRules = [
-  body("ticket").isString().withMessage("Please log in with Google again"),
-  body("secret").isString().withMessage("Please log in with Google again"),
+// Google and Facebook login
+const socialTicketRules = [
+  body("ticket").isString().withMessage("Please log in again"),
+  body("secret").isString().withMessage("Please log in again"),
 ];
 
-const googleRegisterValidationRules = [
-  ...googleTicketRules,
+const socialRegisterValidationRules = [
+  ...socialTicketRules,
   termsVersionRule(),
   body("name")
     .isString()
@@ -166,23 +167,25 @@ const googleRegisterValidationRules = [
     .withMessage("Name must be between 2 and 100 characters"),
 ];
 
-const googleLinkValidationRules = [
-  ...googleTicketRules,
+const socialLinkValidationRules = [
+  ...socialTicketRules,
   body("password").isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
 ];
 
-// An account without a password confirms with a code sent to its phone, or by logging in at Google again.
+// An account without a password confirms with a code sent to its phone, or by logging in at Google or Facebook again.
 const deleteAccountValidationRules = [
   codeRule(body("code").if(body("code").exists())),
   body("googleTicket").optional().isString().withMessage("Please log in with Google again"),
   body("googleSecret").if(body("googleTicket").exists()).isString().withMessage("Please log in with Google again"),
-  body("password").if(body("code").not().exists()).if(body("googleTicket").not().exists()).isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
+  body("facebookTicket").optional().isString().withMessage("Please log in with Facebook again"),
+  body("facebookSecret").if(body("facebookTicket").exists()).isString().withMessage("Please log in with Facebook again"),
+  body("password").if(body("code").not().exists()).if(body("googleTicket").not().exists()).if(body("facebookTicket").not().exists()).isString().withMessage("Password is required").bail().notEmpty().withMessage("Password is required"),
 ];
 
 module.exports = {
-  googleTicketRules,
-  googleRegisterValidationRules,
-  googleLinkValidationRules,
+  socialTicketRules,
+  socialRegisterValidationRules,
+  socialLinkValidationRules,
   indianMobileRule,
   phoneValidationRules,
   phoneCodeValidationRules,

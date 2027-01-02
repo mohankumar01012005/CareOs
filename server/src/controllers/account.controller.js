@@ -18,6 +18,7 @@ const Medication = require("../models/Medication");
 const MedicinePhoto = require("../models/MedicinePhoto");
 const PatientPhoto = require("../models/PatientPhoto");
 const Notification = require("../models/Notification");
+const Call = require("../models/Call");
 const CheckIn = require("../models/CheckIn");
 const CheckInPlan = require("../models/CheckInPlan");
 const EmergencyCard = require("../models/EmergencyCard");
@@ -39,9 +40,8 @@ const ChatRead = require("../models/ChatRead");
 const ChatReceipt = require("../models/ChatReceipt");
 const ChatUpload = require("../models/ChatUpload");
 const { bumpChange } = require("../utils/changes.util");
-const GoogleTicket = require("../models/GoogleTicket");
 const { takePhoneCode } = require("./phoneAuth.controller");
-const { sha256 } = require("../utils/google.util");
+const { socialProof, forgetSocialLogins } = require("./socialAuth.controller");
 const { CAREOS_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 const { deleteFileFromS3, S3_DOCUMENT_BUCKET } = require("../utils/s3.util");
 
@@ -97,6 +97,7 @@ const CIRCLE_DATA_MODELS = [
   MedicinePhoto,
   Notification,
   PatientPhoto,
+  Call,
   CheckIn,
   CheckInPlan,
   EmergencyCard,
@@ -136,7 +137,7 @@ const deleteCircleWithData = async (circle) => {
 /**
  * Delete my account.
  * DELETE /api/auth/me  Body: { password }, or for an account without a password { code } (SMS code)
- *   or { googleTicket, googleSecret } (just logged in at Google again)
+ *   or { googleTicket, googleSecret } / { facebookTicket, facebookSecret } (just logged in there again)
  *
  * - Main caretaker of a family that still has other members: refused (HAND_OVER_FIRST) until they
  *   make someone else main caretaker, so the family keeps its records.
@@ -148,18 +149,13 @@ const deleteCircleWithData = async (circle) => {
 const deleteAccount = async (req, res, next) => {
   try {
     const user = await User.findById(req.userId).select("+passwordHash");
-    if (!user.hasPassword && req.body.googleTicket) {
-      const proof = user.googleId && await GoogleTicket.exists({
-        ticketHash: sha256(req.body.googleTicket),
-        secretHash: sha256(req.body.googleSecret),
-        googleId: user.googleId,
-        expiresAt: { $gt: new Date() },
-      });
-      if (!proof) {
+    const proof = user.hasPassword ? null : await socialProof(user, req.body);
+    if (proof) {
+      if (!proof.ok) {
         return res.status(400).json({
           success: false,
-          message: "Please choose the Google account you use for CareOS.",
-          code: "GOOGLE_ACCOUNT_WRONG",
+          message: `Please choose the ${proof.name} account you use for CareOS.`,
+          code: proof.code,
         });
       }
     } else if (!user.hasPassword) {
@@ -251,7 +247,7 @@ const deleteAccount = async (req, res, next) => {
       ChatMessage.updateMany({ starredBy: user._id }, { $pull: { starredBy: user._id } }),
       SosAlert.deleteMany({ sentBy: user._id }), // has my location
       ReminderSms.deleteMany({ user: user._id }),
-      user.googleId && GoogleTicket.deleteMany({ googleId: user.googleId }),
+      forgetSocialLogins(user),
       user.loginPhone && PhoneCode.deleteOne({ phone: user.loginPhone }),
     ]);
 
@@ -260,7 +256,6 @@ const deleteAccount = async (req, res, next) => {
     user.email = `deleted-${user._id}@deleted.invalid`;
     user.phone = null;
     user.loginPhone = undefined;
-    user.googleId = undefined;
     user.smsReminders = false;
     user.weeklyEmail = false;
     user.profilePhoto = null;

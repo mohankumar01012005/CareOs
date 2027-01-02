@@ -261,6 +261,7 @@ router.use("/:circleId/emergency-card", require("./emergencyCard.routes").cardRo
 // Ask the family for help (see sos.controller.js)
 router.use("/:circleId/sos", sosRoutes);
 router.use("/:circleId/chat", chatRoutes);
+router.use("/:circleId/calls", require("./call.routes"));
 
 module.exports = router;
 

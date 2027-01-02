@@ -2,7 +2,7 @@ const Notification = require("../models/Notification");
 const PushDevice = require("../models/PushDevice");
 const CareCircleMember = require("../models/CareCircleMember");
 const { formatClock, formatDay } = require("./clock.util");
-const { chatReceivedToken } = require("./token.util");
+const { chatReceivedToken, callToken } = require("./token.util");
 const { CAREOS_ROLES, CARETAKER_ROLES, FAMILY_ROLES, MEMBERSHIP_STATUS } = require("../constants/roles");
 
 /**
@@ -32,6 +32,8 @@ const PUSH_TEXT = {
     CHECK_IN_REMINDER: ["Good morning", () => `How are you today? Tap "I am OK today" so your family knows.`],
     WITH_PATIENT_ASK: ["Daily routine", (d) => `${d.actorName} is with ${d.patientName} and asks to mark meals and water. Please answer in CareOS.`],
     WITH_PATIENT_ANSWER: ["Daily routine", (d) => ({ ALWAYS: `You can now mark ${d.patientName}'s meals, water and daily routine.`, TODAY: `You can mark ${d.patientName}'s meals, water and daily routine today.`, OFF: `${d.patientName}'s daily routine: you can see it, but not mark it now.` })[d.mode]],
+    CALL: [(d) => (d.video ? "Video call" : "Call"), (d) => (d.everyone ? `${d.actorName} is calling everyone in ${d.patientName}'s group. Open CareOS to answer.` : `${d.actorName} is calling you. Open CareOS to answer.`)],
+    CALL_MISSED: [(d) => (d.video ? "Missed video call" : "Missed call"), (d) => (d.everyone ? `${d.actorName} called everyone in ${d.patientName}'s group.` : `${d.actorName} called you.`)],
     CHAT_MESSAGE: ["New message", (d) => (d.chatId === "all" ? `${d.actorName} wrote to everyone in ${d.patientName}'s group.` : `${d.actorName} sent you a message.`)],
     TASK_ASSIGNED: ["New task for you", (d) => `${d.actorName} gave you a task for ${d.patientName}.`],
     NOTE_URGENT: ["Urgent note", (d) => `${d.actorName} wrote an urgent note about ${d.patientName}.`],
@@ -91,6 +93,8 @@ const PUSH_TEXT = {
     CHECK_IN_REMINDER: ["सुप्रभात", () => `आज आप कैसे हैं? "आज मैं ठीक हूँ" दबाएँ, ताकि परिवार को पता चले।`],
     WITH_PATIENT_ASK: ["रोज़ की दिनचर्या", (d) => `${d.actorName} अभी ${d.patientName} के साथ हैं और खाना-पानी दर्ज करना चाहते हैं। कृपया CareOS में जवाब दें।`],
     WITH_PATIENT_ANSWER: ["रोज़ की दिनचर्या", (d) => ({ ALWAYS: `अब आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, TODAY: `आज आप ${d.patientName} का खाना, पानी और दिनचर्या दर्ज कर सकते हैं।`, OFF: `${d.patientName} की दिनचर्या: आप देख सकते हैं, पर अभी दर्ज नहीं कर सकते।` })[d.mode]],
+    CALL: [(d) => (d.video ? "वीडियो कॉल" : "कॉल"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} के ग्रुप में सबको कॉल कर रहे हैं। जवाब देने के लिए CareOS खोलें।` : `${d.actorName} आपको कॉल कर रहे हैं। जवाब देने के लिए CareOS खोलें।`)],
+    CALL_MISSED: [(d) => (d.video ? "मिस्ड वीडियो कॉल" : "मिस्ड कॉल"), (d) => (d.everyone ? `${d.actorName} ने ${d.patientName} के ग्रुप में सबको कॉल किया था।` : `${d.actorName} ने आपको कॉल किया था।`)],
     CHAT_MESSAGE: ["नया संदेश", (d) => (d.chatId === "all" ? `${d.actorName} ने ${d.patientName} के समूह में सबको संदेश भेजा है।` : `${d.actorName} ने आपको संदेश भेजा है।`)],
     TASK_ASSIGNED: ["आपके लिए नया काम", (d) => `${d.actorName} ने आपको ${d.patientName} के लिए एक काम दिया है।`],
     NOTE_URGENT: ["ज़रूरी नोट", (d) => `${d.actorName} ने ${d.patientName} के बारे में ज़रूरी नोट लिखा है।`],
@@ -150,6 +154,8 @@ const PUSH_TEXT = {
     CHECK_IN_REMINDER: ["శుభోదయం", () => `ఈరోజు మీరు ఎలా ఉన్నారు? కుటుంబానికి తెలిసేలా "ఈరోజు నేను బాగున్నాను" నొక్కండి.`],
     WITH_PATIENT_ASK: ["రోజువారీ దినచర్య", (d) => `${d.actorName} ఇప్పుడు ${d.patientName} దగ్గర ఉన్నారు, భోజనం, నీళ్లు గుర్తించడానికి అడుగుతున్నారు. దయచేసి CareOSలో సమాధానం ఇవ్వండి.`],
     WITH_PATIENT_ANSWER: ["రోజువారీ దినచర్య", (d) => ({ ALWAYS: `ఇప్పుడు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, TODAY: `ఈరోజు మీరు ${d.patientName} భోజనం, నీళ్లు, దినచర్య గుర్తించవచ్చు.`, OFF: `${d.patientName} దినచర్య: మీరు చూడవచ్చు, కానీ ఇప్పుడు గుర్తించలేరు.` })[d.mode]],
+    CALL: [(d) => (d.video ? "వీడియో కాల్" : "కాల్"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} గ్రూప్‌లో అందరికీ కాల్ చేస్తున్నారు. మాట్లాడటానికి CareOS తెరవండి.` : `${d.actorName} మీకు కాల్ చేస్తున్నారు. మాట్లాడటానికి CareOS తెరవండి.`)],
+    CALL_MISSED: [(d) => (d.video ? "మిస్డ్ వీడియో కాల్" : "మిస్డ్ కాల్"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} గ్రూప్‌లో అందరికీ కాల్ చేశారు.` : `${d.actorName} మీకు కాల్ చేశారు.`)],
     CHAT_MESSAGE: ["కొత్త మెసేజ్", (d) => (d.chatId === "all" ? `${d.patientName} గ్రూప్‌లో ${d.actorName} అందరికీ మెసేజ్ పంపారు.` : `${d.actorName} మీకు మెసేజ్ పంపారు.`)],
     TASK_ASSIGNED: ["మీకు కొత్త పని", (d) => `${d.actorName} మీకు ${d.patientName} కోసం ఒక పని ఇచ్చారు.`],
     NOTE_URGENT: ["అత్యవసర నోట్", (d) => `${d.actorName} ${d.patientName} గురించి అత్యవసర నోట్ రాశారు.`],
@@ -209,6 +215,8 @@ const PUSH_TEXT = {
     CHECK_IN_REMINDER: ["காலை வணக்கம்", () => `இன்று எப்படி இருக்கிறீர்கள்? குடும்பத்துக்குத் தெரிய "இன்று நான் நலம்" என்பதைத் தட்டவும்.`],
     WITH_PATIENT_ASK: ["தினசரி வழக்கம்", (d) => `${d.actorName} இப்போது ${d.patientName} உடன் இருக்கிறார், உணவு, தண்ணீரைக் குறிக்கக் கேட்கிறார். CareOS இல் பதில் சொல்லவும்.`],
     WITH_PATIENT_ANSWER: ["தினசரி வழக்கம்", (d) => ({ ALWAYS: `இனி நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, TODAY: `இன்று நீங்கள் ${d.patientName} இன் உணவு, தண்ணீர், தினசரி வழக்கத்தைக் குறிக்கலாம்.`, OFF: `${d.patientName} இன் தினசரி வழக்கம்: நீங்கள் பார்க்கலாம், ஆனால் இப்போது குறிக்க முடியாது.` })[d.mode]],
+    CALL: [(d) => (d.video ? "வீடியோ அழைப்பு" : "அழைப்பு"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} குழுவில் அனைவரையும் அழைக்கிறார். பேச CareOS ஐத் திறக்கவும்.` : `${d.actorName} உங்களை அழைக்கிறார். பேச CareOS ஐத் திறக்கவும்.`)],
+    CALL_MISSED: [(d) => (d.video ? "தவறிய வீடியோ அழைப்பு" : "தவறிய அழைப்பு"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} குழுவில் அனைவரையும் அழைத்தார்.` : `${d.actorName} உங்களை அழைத்தார்.`)],
     CHAT_MESSAGE: ["புதிய செய்தி", (d) => (d.chatId === "all" ? `${d.patientName} குழுவில் ${d.actorName} அனைவருக்கும் செய்தி அனுப்பினார்.` : `${d.actorName} உங்களுக்குச் செய்தி அனுப்பினார்.`)],
     TASK_ASSIGNED: ["உங்களுக்குப் புதிய வேலை", (d) => `${d.actorName} உங்களுக்கு ${d.patientName} க்காக ஒரு வேலை கொடுத்தார்.`],
     NOTE_URGENT: ["அவசரக் குறிப்பு", (d) => `${d.actorName} ${d.patientName} பற்றி அவசரக் குறிப்பு எழுதினார்.`],
@@ -268,6 +276,8 @@ const PUSH_TEXT = {
     CHECK_IN_REMINDER: ["ಶುಭೋದಯ", () => `ಇಂದು ನೀವು ಹೇಗಿದ್ದೀರಿ? ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಯಲು "ಇಂದು ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ" ಒತ್ತಿ.`],
     WITH_PATIENT_ASK: ["ದಿನಚರಿ", (d) => `${d.actorName} ಈಗ ${d.patientName} ಜೊತೆ ಇದ್ದಾರೆ, ಊಟ, ನೀರು ಗುರುತಿಸಲು ಕೇಳುತ್ತಿದ್ದಾರೆ. ದಯವಿಟ್ಟು CareOS ನಲ್ಲಿ ಉತ್ತರಿಸಿ.`],
     WITH_PATIENT_ANSWER: ["ದಿನಚರಿ", (d) => ({ ALWAYS: `ಈಗ ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, TODAY: `ಇಂದು ನೀವು ${d.patientName} ಅವರ ಊಟ, ನೀರು, ದಿನಚರಿ ಗುರುತಿಸಬಹುದು.`, OFF: `${d.patientName} ಅವರ ದಿನಚರಿ: ನೀವು ನೋಡಬಹುದು, ಆದರೆ ಈಗ ಗುರುತಿಸಲಾಗದು.` })[d.mode]],
+    CALL: [(d) => (d.video ? "ವೀಡಿಯೊ ಕರೆ" : "ಕರೆ"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} ಗುಂಪಿನಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕರೆ ಮಾಡುತ್ತಿದ್ದಾರೆ. ಮಾತನಾಡಲು CareOS ತೆರೆಯಿರಿ.` : `${d.actorName} ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದಾರೆ. ಮಾತನಾಡಲು CareOS ತೆರೆಯಿರಿ.`)],
+    CALL_MISSED: [(d) => (d.video ? "ತಪ್ಪಿದ ವೀಡಿಯೊ ಕರೆ" : "ತಪ್ಪಿದ ಕರೆ"), (d) => (d.everyone ? `${d.actorName} ${d.patientName} ಗುಂಪಿನಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕರೆ ಮಾಡಿದ್ದರು.` : `${d.actorName} ನಿಮಗೆ ಕರೆ ಮಾಡಿದ್ದರು.`)],
     CHAT_MESSAGE: ["ಹೊಸ ಸಂದೇಶ", (d) => (d.chatId === "all" ? `${d.patientName} ಗುಂಪಿನಲ್ಲಿ ${d.actorName} ಎಲ್ಲರಿಗೂ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.` : `${d.actorName} ನಿಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.`)],
     TASK_ASSIGNED: ["ನಿಮಗೆ ಹೊಸ ಕೆಲಸ", (d) => `${d.actorName} ನಿಮಗೆ ${d.patientName} ಗಾಗಿ ಒಂದು ಕೆಲಸ ಕೊಟ್ಟಿದ್ದಾರೆ.`],
     NOTE_URGENT: ["ತುರ್ತು ಟಿಪ್ಪಣಿ", (d) => `${d.actorName} ${d.patientName} ಬಗ್ಗೆ ತುರ್ತು ಟಿಪ್ಪಣಿ ಬರೆದಿದ್ದಾರೆ.`],
@@ -325,7 +335,11 @@ const PUSH_TYPE = { DOSE_MISSED: { type: "MEDICINE" }, STOCK_LOW: { type: "MEDIC
  * Android channels with their own sound and vibration, made by the app. Versions that do not have one use their default.
  * An SOS rings like an alarm for two minutes on app 1.3.0 and later (modules/sos-alarm in the app).
  */
-const PUSH_CHANNEL = { SOS: "sos", DOSE_MISSED: "dose_missed", CHECK_IN_MISSED: "check_in" };
+const PUSH_CHANNEL = { SOS: "sos", DOSE_MISSED: "dose_missed", CHECK_IN_MISSED: "check_in", CALL: "calls" };
+/** A phone that was off must not ring for a call that is long over. */
+const PUSH_SECONDS = { CALL: 45, CALL_STOPPED: 60 };
+/** Only for the app itself: nothing is shown. */
+const isSilent = (type) => type === "CALL_STOPPED";
 /** "I am OK" is good news and rings like any other message; the rest should not be overlooked. */
 const channelOf = ({ type, data }) => PUSH_CHANNEL[type] || (type === "CHECK_IN" && data.feeling !== "OK" ? "check_in" : "family");
 
@@ -343,14 +357,17 @@ const sendPush = async (saved) => {
     const batch = devices.slice(i, i + PUSH_BATCH);
     const messages = batch.map((device) => {
       const n = byUser.get(device.user.toString());
-      const [title, body] = PUSH_TEXT[device.language][n.type];
+      const [title, body] = PUSH_TEXT[device.language][n.type] ?? [];
       return {
         to: device.token,
-        title,
-        body: body(n.data),
-        sound: "default",
+        ...(!isSilent(n.type) && {
+          title: typeof title === "function" ? title(n.data) : title,
+          body: body(n.data),
+          sound: "default",
+          channelId: channelOf(n),
+        }),
         priority: "high",
-        channelId: channelOf(n),
+        ...(PUSH_SECONDS[n.type] && { ttl: PUSH_SECONDS[n.type] }),
         data: {
           ...(n._id && { id: n._id.toString() }),
           ...(PUSH_TYPE[n.type] || { type: n.type }),
@@ -362,6 +379,14 @@ const sendPush = async (saved) => {
           ...(n.data.expenseId && { expenseId: n.data.expenseId }),
           ...(n.data.medicineId && { medicineId: n.data.medicineId }),
           ...(n.data.chatId && { chatId: n.data.chatId, received: n.data.received }),
+          ...(n.data.callId && {
+            callId: n.data.callId,
+            video: !!n.data.video,
+            everyone: !!n.data.everyone,
+            actorName: n.data.actorName,
+            patientName: n.data.patientName,
+            ...(n.data.slip && { slip: n.data.slip, seconds: n.data.seconds }),
+          }),
         },
       };
     });
@@ -431,6 +456,40 @@ const notifyChat = async ({ careCircle, actor, userIds, chatId, chat, message })
     );
   } catch (error) {
     console.error("Notification failed: CHAT_MESSAGE", error.name);
+  }
+};
+
+const callData = ({ careCircle, actor, call }) => ({
+  actorName: actor?.name,
+  personId: actor ? String(actor._id) : null,
+  patientName: careCircle.careRecipient?.fullName || careCircle.name,
+  callId: String(call._id),
+  video: call.video,
+  everyone: call.everyone,
+});
+
+/** Lets the phones ring (modules/sos-alarm in the app). Only a push: an entry comes when the call was missed. */
+const notifyCall = async ({ careCircle, actor, call, userIds, seconds }) => {
+  try {
+    const data = callData({ careCircle, actor, call });
+    await sendPush(
+      userIds.map((user) => ({ user, careCircle: careCircle._id, type: "CALL", data: { ...data, seconds, slip: callToken({ callId: call._id, userId: user }) } }))
+    );
+  } catch (error) {
+    console.error("Notification failed: CALL", error.name);
+  }
+};
+
+/** Stops the ringing and leaves "Missed call", on the phone and behind the bell. */
+const notifyCallMissed = ({ careCircle, actor, call, userIds }) =>
+  notifyUsers({ userIds, careCircle, actor, type: "CALL_MISSED", data: callData({ careCircle, actor, call }) });
+
+/** This person answered or declined: their other phones stop ringing, without a word. */
+const notifyCallStopped = async ({ careCircle, call, userId }) => {
+  try {
+    await sendPush([{ user: userId, careCircle: careCircle._id, type: "CALL_STOPPED", data: callData({ careCircle, call }) }]);
+  } catch (error) {
+    console.error("Notification failed: CALL_STOPPED", error.name);
   }
 };
 
@@ -583,6 +642,9 @@ module.exports = {
   notifyVisitReply,
   notifyUsers,
   notifyChat,
+  notifyCall,
+  notifyCallMissed,
+  notifyCallStopped,
   notifyCarers,
   notifyCaretakers,
 };

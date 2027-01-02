@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
 /** One small record per family: how many times each section changed. Open apps compare the numbers. */
-const CIRCLE_SECTIONS = ["circle", "tasks", "medications", "notes", "documents", "health", "sos", "visits", "chat", "expenses", "routine", "checkin"];
+const CIRCLE_SECTIONS = ["circle", "tasks", "medications", "notes", "documents", "health", "sos", "visits", "chat", "expenses", "routine", "checkin", "calls"];
 
 const circleChangeSchema = new mongoose.Schema({
   careCircle: { type: mongoose.Schema.Types.ObjectId, ref: "CareCircle", required: true, unique: true },

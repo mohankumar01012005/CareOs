@@ -5,7 +5,7 @@ const router = express.Router();
 const authController = require("../controllers/auth.controller");
 const accountController = require("../controllers/account.controller");
 const phoneAuth = require("../controllers/phoneAuth.controller");
-const googleAuth = require("../controllers/googleAuth.controller");
+const socialAuth = require("../controllers/socialAuth.controller");
 const weeklyEmail = require("../controllers/weeklyEmail.controller");
 const profilePhoto = require("../controllers/profilePhoto.controller");
 const { authenticate } = require("../middleware/auth.middleware");
@@ -22,9 +22,9 @@ const {
   phoneValidationRules,
   phoneCodeValidationRules,
   phoneRegisterValidationRules,
-  googleTicketRules,
-  googleRegisterValidationRules,
-  googleLinkValidationRules,
+  socialTicketRules,
+  socialRegisterValidationRules,
+  socialLinkValidationRules,
 } = require("../validators/auth.validator");
 
 /**
@@ -137,11 +137,14 @@ router.post("/phone/register", phoneRegisterValidationRules, validate, phoneAuth
 router.post("/phone/link", authenticate, phoneCodeValidationRules, validate, phoneAuth.linkPhone);
 router.delete("/phone/link", authenticate, phoneAuth.unlinkPhone);
 
-// Log in with Google (see googleAuth.controller.js)
-router.post("/google/start", googleAuth.startGoogle);
-router.get("/google/callback", googleAuth.googleCallback);
-router.post("/google/exchange", googleTicketRules, validate, googleAuth.exchangeGoogle);
-router.post("/google/register", googleRegisterValidationRules, validate, googleAuth.registerWithGoogle);
-router.post("/google/link", googleLinkValidationRules, validate, googleAuth.linkGoogle);
+// Log in with Google or Facebook (see socialAuth.controller.js)
+for (const provider of ["google", "facebook"]) {
+  const { start, callback, exchange, register, link } = socialAuth[provider];
+  router.post(`/${provider}/start`, start);
+  router.get(`/${provider}/callback`, callback);
+  router.post(`/${provider}/exchange`, socialTicketRules, validate, exchange);
+  router.post(`/${provider}/register`, socialRegisterValidationRules, validate, register);
+  router.post(`/${provider}/link`, socialLinkValidationRules, validate, link);
+}
 
 module.exports = router;

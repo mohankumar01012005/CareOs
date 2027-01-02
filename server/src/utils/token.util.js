@@ -71,6 +71,11 @@ const chatReceivedToken = ({ circleId, userId, chat, chatId, messageId, upTo }) 
 
 const readChatReceivedToken = (token) => jwt.verify(token, RECEIVED_KEY, { algorithms: ["HS256"] });
 
+/** Goes with the push of a call: "this person's phone rings" or "they do not take this call". It cannot answer. */
+const CALL_KEY = crypto.createHmac("sha256", JWT_ACCESS_SECRET).update("call-ringing").digest();
+const callToken = ({ callId, userId }) => jwt.sign({ callId: String(callId), userId: String(userId) }, CALL_KEY, { expiresIn: "10m" });
+const readCallToken = (token) => jwt.verify(token, CALL_KEY, { algorithms: ["HS256"] });
+
 /**
  * A phone gets this when it registers for push, and keeps it. Together with a slip it may read that one message for its
  * notification and answer it. Pushes go through Expo and Google; this never does, so a push alone is not enough.
@@ -116,22 +121,24 @@ const verifyPhoneSignupToken = (token) => {
   return decoded.phone;
 };
 
-/** Travels through Google and back: where to return to, and which phone started. */
-const generateGoogleState = (data) => jwt.sign({ ...data, type: "google-state" }, JWT_ACCESS_SECRET, { expiresIn: "15m" });
+/** Travels through Google or Facebook and back: where to return to, and which phone started. */
+const generateSocialState = (provider, data) => jwt.sign({ ...data, type: `${provider}-state` }, JWT_ACCESS_SECRET, { expiresIn: "15m" });
 
-const verifyGoogleState = (token) => {
+const verifySocialState = (provider, token) => {
   const decoded = jwt.verify(token, JWT_ACCESS_SECRET);
-  if (decoded.type !== "google-state") throw new Error("Wrong token type");
+  if (decoded.type !== `${provider}-state`) throw new Error("Wrong token type");
   return decoded;
 };
 
 module.exports = {
+  callToken,
+  readCallToken,
   chatReceivedToken,
   readChatReceivedToken,
   deviceKey,
   isDeviceKey,
-  generateGoogleState,
-  verifyGoogleState,
+  generateSocialState,
+  verifySocialState,
   hashPhoneCode,
   generatePhoneSignupToken,
   verifyPhoneSignupToken,

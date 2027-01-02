@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { authApi } from '../../api/auth.api';
-import { GoogleButton } from '../../components/auth/GoogleButton';
+import { SocialButton } from '../../components/auth/SocialButton';
 import { PhoneCodeForm } from '../../components/auth/PhoneCodeForm';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { PROVIDER_NAMES } from '../../utils/socialLogin';
 
-/** Password (or an SMS code or Google for an account without one) to confirm. Main caretakers of a shared family are asked to hand it over first. */
+/** Password (or an SMS code, Google or Facebook for an account without one) to confirm. Main caretakers of a shared family are asked to hand it over first. */
 export function DeleteAccountModal({ user, onClose, onDeleted }) {
+  const provider = user.facebookLogin ? 'facebook' : 'google';
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [families, setFamilies] = useState(null);
@@ -74,8 +76,8 @@ export function DeleteAccountModal({ user, onClose, onDeleted }) {
         </ul>
         {user.hasPassword === false && !user.loginPhone ? (
           <>
-            <p className="text-sm">To be sure it is you, please sign in with Google again.</p>
-            <GoogleButton always purpose="delete" />
+            <p className="text-sm">To be sure it is you, please sign in with {PROVIDER_NAMES[provider]} again.</p>
+            <SocialButton provider={provider} purpose="delete" />
           </>
         ) : user.hasPassword === false ? (
           <PhoneCodeForm

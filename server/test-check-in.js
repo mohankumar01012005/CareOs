@@ -108,7 +108,7 @@ async function run() {
     check((await call("POST", url, people.patient, { feeling: "HAPPY" })).status === 400, "Unknown message refused");
     r = await call("GET", url, people.family);
     check(r.data.entries.length === 6 && r.data.entries[0].feeling === "OK" && r.data.hasPatient, "The family sees the messages, newest first", r);
-    r = await call("POST", url, people.patient, { feeling: "OK", at: new Date(Date.now() - 26 * 3600_000).toISOString() });
+    r = await call("POST", url, people.patient, { feeling: "OK", at: new Date(at("12:00", day(-1))).toISOString() });
     check(r.status === 201 && r.data.entry.date !== day(0) && !takePushes().length, "Yesterday's tap, sent late: saved, no push", r);
     const list = (await call("GET", "/notifications?all=1", people.family)).data.notifications;
     check(list.filter((n) => n.type === "CHECK_IN").length === 6 && list[0].data.feeling === "OK", "Behind the bell too", list[0]);

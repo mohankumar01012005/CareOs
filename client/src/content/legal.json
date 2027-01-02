@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-30",
+  "version": "2026-12-31",
   "en": {
     "title": "Terms & Privacy",
     "tabTerms": "Terms",
@@ -55,7 +55,7 @@
       "intro": "What we save, who can see it, and what you can do about it.",
       "collect": {
         "title": "What we save",
-        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, the papers you upload, and the messages, photos, videos, documents and voice messages you send in the chat. Meals, water, sleep, toilet and walks that are marked. What the patient tells the family with \"I am OK today\" and its other buttons; it is deleted after 30 days. Care expenses and photos of bills. If you press SOS, also where your phone is at that moment; it is deleted after 30 days. If you log in with Google, Google gives us your name and email."
+        "text": "Your name, photo, email and phone number (if you give them). The patient's details, medicines, tasks, notes, health readings, symptoms, doctor visits (questions and what the doctor said), photos of medicines, the photos and voice messages in notes, the papers you upload, and the messages, photos, videos, documents and voice messages you send in the chat. Who called whom in the app and when; it is deleted after 30 days. Calls are never recorded. Meals, water, sleep, toilet and walks that are marked. What the patient tells the family with \"I am OK today\" and its other buttons; it is deleted after 30 days. Care expenses and photos of bills. If you press SOS, also where your phone is at that moment; it is deleted after 30 days. If you log in with Google or Facebook, they give us your name and email."
       },
       "why": {
         "title": "Why we save it",
@@ -67,7 +67,7 @@
       },
       "companies": {
         "title": "Companies that help us run the app",
-        "text": "We use other companies to run the server, store data and files, and send emails, text messages and notifications. They include Vercel, MongoDB, Amazon, Google, Expo and MSG91. Some of them may handle data outside India."
+        "text": "We use other companies to run the server, store data and files, carry the sound and picture of calls, and send emails, text messages and notifications. They include Vercel, MongoDB, Amazon, Google, Meta (Facebook), Expo, LiveKit and MSG91. Some of them may handle data outside India."
       },
       "safe": {
         "title": "How we keep it safe",
@@ -79,7 +79,7 @@
       },
       "permissions": {
         "title": "Camera, microphone and notifications",
-        "text": "The app uses the camera, microphone and files only when you add a photo, a voice message or a paper. Notifications are used for medicine reminders and family alerts. You can turn them off."
+        "text": "The app uses the camera, microphone and files only when you add a photo, a voice message or a paper, or during a call. Notifications are used for medicine reminders, family alerts and calls. You can turn them off."
       },
       "keep": {
         "title": "How long we keep it",
@@ -87,7 +87,7 @@
       },
       "delete": {
         "title": "Deleting your account",
-        "text": "Your name, email and phone are removed. If you were alone in a care group, its patient and all records are deleted. In a shared group, what you added stays for the family and shows \"Deleted user\". Delete your own papers first if you do not want them kept."
+        "text": "Open My profile and tap \"Delete my account\". Your name, email and phone are removed. If you were alone in a care group, its patient and all records are deleted. In a shared group, what you added stays for the family and shows \"Deleted user\". Delete your own papers first if you do not want them kept."
       },
       "rights": {
         "title": "Your rights",
@@ -150,7 +150,7 @@
       "intro": "हम क्या सेव करते हैं, उसे कौन देख सकता है, और आप क्या कर सकते हैं।",
       "collect": {
         "title": "हम क्या सेव करते हैं",
-        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, आपके डाले हुए कागज़ात और चैट में भेजे आपके संदेश, फ़ोटो, वीडियो, कागज़ और आवाज़ संदेश। दर्ज किया गया खाना, पानी, नींद, शौचालय और टहलना। मरीज़ \"आज मैं ठीक हूँ\" और उसके दूसरे बटनों से परिवार को जो बताते हैं; यह 30 दिन बाद हटा दिया जाता है। देखभाल के खर्च और बिल की फ़ोटो भी। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है। अगर आप Google से लॉग इन करते हैं, तो Google हमें आपका नाम और ईमेल देता है।"
+        "text": "आपका नाम, फ़ोटो, ईमेल और फ़ोन नंबर (अगर आप दें)। मरीज़ की जानकारी, दवाइयाँ, काम, नोट्स, सेहत की रीडिंग, तकलीफ़ें, डॉक्टर के पास जाने की जानकारी (सवाल और डॉक्टर ने क्या कहा), दवाइयों की फ़ोटो, नोट्स की फ़ोटो और आवाज़ संदेश, आपके डाले हुए कागज़ात और चैट में भेजे आपके संदेश, फ़ोटो, वीडियो, कागज़ और आवाज़ संदेश। ऐप में किसने किसको कब कॉल किया; यह 30 दिन बाद हटा दिया जाता है। कॉल कभी रिकॉर्ड नहीं होती। दर्ज किया गया खाना, पानी, नींद, शौचालय और टहलना। मरीज़ \"आज मैं ठीक हूँ\" और उसके दूसरे बटनों से परिवार को जो बताते हैं; यह 30 दिन बाद हटा दिया जाता है। देखभाल के खर्च और बिल की फ़ोटो भी। SOS दबाने पर उस समय आपके फ़ोन की जगह भी; यह 30 दिन बाद हटा दी जाती है। अगर आप Google या Facebook से लॉग इन करते हैं, तो वे हमें आपका नाम और ईमेल देते हैं।"
       },
       "why": {
         "title": "हम इसे क्यों सेव करते हैं",
@@ -162,7 +162,7 @@
       },
       "companies": {
         "title": "ऐप चलाने में मदद करने वाली कंपनियाँ",
-        "text": "सर्वर चलाने, जानकारी और फ़ाइलें रखने, और ईमेल, SMS व सूचनाएँ भेजने के लिए हम दूसरी कंपनियों की मदद लेते हैं। इनमें Vercel, MongoDB, Amazon, Google, Expo और MSG91 हैं। कुछ कंपनियाँ जानकारी को भारत के बाहर भी रख सकती हैं।"
+        "text": "सर्वर चलाने, जानकारी और फ़ाइलें रखने, कॉल की आवाज़ और वीडियो पहुँचाने, और ईमेल, SMS व सूचनाएँ भेजने के लिए हम दूसरी कंपनियों की मदद लेते हैं। इनमें Vercel, MongoDB, Amazon, Google, Meta (Facebook), Expo, LiveKit और MSG91 हैं। कुछ कंपनियाँ जानकारी को भारत के बाहर भी रख सकती हैं।"
       },
       "safe": {
         "title": "हम इसे कैसे सुरक्षित रखते हैं",
@@ -174,7 +174,7 @@
       },
       "permissions": {
         "title": "कैमरा, माइक और सूचनाएँ",
-        "text": "ऐप कैमरा, माइक और फ़ाइलें तभी इस्तेमाल करता है जब आप फ़ोटो, आवाज़ संदेश या कागज़ जोड़ते हैं। सूचनाएँ दवा के रिमाइंडर और परिवार के अलर्ट के लिए हैं। आप इन्हें बंद कर सकते हैं।"
+        "text": "ऐप कैमरा, माइक और फ़ाइलें तभी इस्तेमाल करता है जब आप फ़ोटो, आवाज़ संदेश या कागज़ जोड़ते हैं, या कॉल पर बात करते हैं। सूचनाएँ दवा के रिमाइंडर, परिवार के अलर्ट और कॉल के लिए हैं। आप इन्हें बंद कर सकते हैं।"
       },
       "keep": {
         "title": "हम इसे कब तक रखते हैं",
@@ -182,7 +182,7 @@
       },
       "delete": {
         "title": "अपना अकाउंट हटाना",
-        "text": "आपका नाम, ईमेल और फ़ोन नंबर हटा दिया जाता है। अगर समूह में आप अकेले थे, तो मरीज़ और सारी जानकारी हट जाती है। साझा समूह में आपकी डाली जानकारी परिवार के लिए रहती है और उस पर \"हटाया गया यूज़र\" दिखता है। अपने कागज़ात नहीं रखवाने हों तो पहले उन्हें हटा दें।"
+        "text": "मेरी प्रोफ़ाइल खोलें और \"मेरा अकाउंट हटाएँ\" दबाएँ। आपका नाम, ईमेल और फ़ोन नंबर हटा दिया जाता है। अगर समूह में आप अकेले थे, तो मरीज़ और सारी जानकारी हट जाती है। साझा समूह में आपकी डाली जानकारी परिवार के लिए रहती है और उस पर \"हटाया गया यूज़र\" दिखता है। अपने कागज़ात नहीं रखवाने हों तो पहले उन्हें हटा दें।"
       },
       "rights": {
         "title": "आपके अधिकार",

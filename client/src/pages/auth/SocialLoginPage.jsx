@@ -1,31 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../../api/auth.api';
-import { GoogleButton } from '../../components/auth/GoogleButton';
+import { SocialButton } from '../../components/auth/SocialButton';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { useAuth } from '../../hooks/useAuth';
 import { useCareCircle } from '../../hooks/useCareCircle';
-import { forgetGoogle, startedGoogle } from '../../utils/google';
+import { forgetSocialLogin, PROVIDER_NAMES, startedSocialLogin } from '../../utils/socialLogin';
 import { TermsConsent, TERMS_REQUIRED, TERMS_VERSION } from './components/TermsConsent';
 
-/** Google's page comes back here: signs in, or asks for the one thing that is still missing. */
-export function GoogleLoginPage() {
+/** The page of Google or Facebook comes back here: signs in, or asks for the one thing that is still missing. */
+export function SocialLoginPage({ provider }) {
+  const company = PROVIDER_NAMES[provider];
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { setSession, logout } = useAuth();
   const { refreshCircles } = useCareCircle();
-  const [started] = useState(startedGoogle);
+  const [started] = useState(() => startedSocialLogin(provider));
   const ticket = params.get('ticket');
   const proof = { ticket, secret: started?.secret };
   const deleting = started?.purpose === 'delete';
   const [step, setStep] = useState(null);
   const [error, setError] = useState(() => {
-    if (params.get('error') === 'cancelled') return 'Google sign in was cancelled.';
-    if (!ticket) return 'Google sign in did not work. Please try again.';
-    return started ? '' : 'That took too long. Please try Google sign in again.';
+    if (params.get('error') === 'cancelled') return `${company} sign in was cancelled.`;
+    if (!ticket) return `${company} sign in did not work. Please try again.`;
+    return started ? '' : `That took too long. Please try ${company} sign in again.`;
   });
 
   const answered = async (data) => {
@@ -33,7 +34,7 @@ export function GoogleLoginPage() {
       setStep(data);
       return;
     }
-    forgetGoogle();
+    forgetSocialLogin(provider);
     setSession(data.tokens, data.user);
     const circles = await refreshCircles();
     navigate(started.from || (circles?.length ? '/dashboard' : '/onboarding/create-circle'), { replace: true });
@@ -43,27 +44,27 @@ export function GoogleLoginPage() {
   useEffect(() => {
     if (asked.current || error || deleting) return;
     asked.current = true;
-    authApi.exchangeGoogle(proof).then(answered).catch((err) => setError(err.message));
+    authApi.exchangeSocialLogin(provider, proof).then(answered).catch((err) => setError(err.message));
     // Once, when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const remove = async () => {
-    await authApi.deleteAccount({ googleTicket: ticket, googleSecret: started.secret });
-    forgetGoogle();
+    await authApi.deleteAccount({ [`${provider}Ticket`]: ticket, [`${provider}Secret`]: started.secret });
+    forgetSocialLogin(provider);
     await logout();
     navigate('/login', { replace: true });
   };
 
   return (
     <Card variant="lowest" padding="lg" className="w-full shadow-lg space-y-4">
-      <h1 className="font-serif text-2xl font-bold text-center">Continue with Google</h1>
+      <h1 className="font-serif text-2xl font-bold text-center">Continue with {company}</h1>
       {error ? (
         <>
           <p role="alert" className="text-sm text-error text-center">
             {error}
           </p>
-          <GoogleButton always purpose={started?.purpose} from={started?.from} />
+          <SocialButton provider={provider} purpose={started?.purpose} from={started?.from} />
           <Link to={deleting ? '/settings' : '/login'} className="block py-2 text-center text-sm font-bold text-primary hover:underline">
             {deleting ? 'Back to Settings' : 'Back to sign in'}
           </Link>
@@ -71,11 +72,11 @@ export function GoogleLoginPage() {
       ) : deleting ? (
         <DeleteForm onDelete={remove} />
       ) : step?.next === 'register' ? (
-        <NewPersonForm step={step} onSubmit={async (input) => answered(await authApi.registerWithGoogle({ ...proof, ...input }))} />
+        <NewPersonForm step={step} onSubmit={async (input) => answered(await authApi.registerWithSocialLogin(provider, { ...proof, ...input }))} />
       ) : step?.next === 'link' ? (
-        <ConnectForm email={step.email} onSubmit={async (password) => answered(await authApi.linkGoogle({ ...proof, password }))} />
+        <ConnectForm company={company} email={step.email} onSubmit={async (password) => answered(await authApi.linkSocialLogin(provider, { ...proof, password }))} />
       ) : (
-        <LoadingSpinner text="Checking your Google sign in..." />
+        <LoadingSpinner text={`Checking your ${company} sign in...`} />
       )}
     </Card>
   );
@@ -117,8 +118,8 @@ function NewPersonForm({ step, onSubmit }) {
   };
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <p className="text-sm">You are new here. Please check your name. Your email is {step.email}.</p>
-      <Input id="google-name" label="Full name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+      <p className="text-sm">You are new here. Please check your name. {step.email && `Your email is ${step.email}.`}</p>
+      <Input id="social-name" label="Full name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
       <TermsConsent checked={agreed} onChange={setAgreed} />
       <Problem text={error} />
       <Button type="submit" size="lg" isLoading={working} className="w-full">
@@ -128,7 +129,7 @@ function NewPersonForm({ step, onSubmit }) {
   );
 }
 
-function ConnectForm({ email, onSubmit }) {
+function ConnectForm({ company, email, onSubmit }) {
   const [password, setPassword] = useState('');
   const { error, setError, working, run } = useAction(onSubmit);
   const submit = (e) => {
@@ -139,10 +140,10 @@ function ConnectForm({ email, onSubmit }) {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <p className="text-sm">
-        You already have a CareOS account. Type your CareOS password for {email} once. After that, Google is enough.
+        You already have a CareOS account. Type your CareOS password for {email} once. After that, {company} is enough.
       </p>
       <Input
-        id="google-password"
+        id="social-password"
         label="Password"
         type="password"
         autoComplete="current-password"

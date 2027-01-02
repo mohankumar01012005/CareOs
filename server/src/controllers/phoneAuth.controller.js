@@ -16,7 +16,9 @@ const {
   ACCESS_TOKEN_EXPIRES_IN,
 } = require("../utils/token.util");
 const { isGoogleConfigured } = require("../utils/google.util");
+const { isFacebookConfigured } = require("../utils/facebook.util");
 const { isEmailConfigured } = require("../utils/email.util");
+const { isCallsConfigured } = require("../utils/livekit.util");
 const { webUrl } = require("../utils/webUrl.util");
 
 /**
@@ -68,7 +70,7 @@ const inactive = (res, user) =>
   });
 
 /** GET /api/auth/options - what the login screens can offer. */
-const getOptions = (req, res) => res.json({ success: true, data: { phoneLogin: isSmsConfigured(), googleLogin: isGoogleConfigured(), smsReminders: isReminderSmsConfigured(), weeklyEmail: isEmailConfigured() && Boolean(webUrl()) } });
+const getOptions = (req, res) => res.json({ success: true, data: { phoneLogin: isSmsConfigured(), googleLogin: isGoogleConfigured(), facebookLogin: isFacebookConfigured(), calls: isCallsConfigured(), smsReminders: isReminderSmsConfigured(), weeklyEmail: isEmailConfigured() && Boolean(webUrl()) } });
 
 /** POST /api/auth/phone/send-code  Body: { phone } */
 const sendCode = async (req, res, next) => {
@@ -213,7 +215,7 @@ const linkPhone = async (req, res, next) => {
 /** DELETE /api/auth/phone/link (logged in) - e.g. before giving up the number. Needs another way to log in. */
 const unlinkPhone = async (req, res, next) => {
   try {
-    if (!req.user.hasPassword && !req.user.googleId) {
+    if (!req.user.hasPassword && !req.user.googleId && !req.user.facebookId) {
       return res.status(409).json({
         success: false,
         message: "This number is the only way to log in to this account.",

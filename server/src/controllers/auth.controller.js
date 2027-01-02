@@ -381,7 +381,7 @@ const forgotPassword = async (req, res, next) => {
 
     const user = await User.findOne({ email: req.body.email.trim().toLowerCase() });
 
-    if (user && user.accountStatus === "active" && (user.hasPassword || user.googleId)) {
+    if (user && user.accountStatus === "active" && (user.hasPassword || user.googleId || user.facebookId)) {
       const code = newCode();
       const codeHash = hashResetCode(user._id, code);
 
@@ -442,7 +442,7 @@ const resetPassword = async (req, res, next) => {
 
     const now = new Date();
     user.passwordHash = passwordHash;
-    user.hasPassword = true; // an account made with Google gets its first password here
+    user.hasPassword = true; // an account made with Google or Facebook gets its first password here
     user.passwordChangedAt = now;
     user.lastLoginAt = now;
     await user.save();

@@ -14,7 +14,7 @@ delete process.env.CLIENT_URL;
 
 const app = require("./server");
 const User = require("./src/models/User");
-const GoogleTicket = require("./src/models/GoogleTicket");
+const SocialTicket = require("./src/models/SocialTicket");
 const PasswordReset = require("./src/models/PasswordReset");
 const { hashResetCode } = require("./src/utils/token.util");
 
@@ -82,7 +82,7 @@ async function run() {
     server = await new Promise((r) => {
       const s = app.listen(5087, () => r(s));
     });
-    await Promise.all([User.init(), GoogleTicket.init()]);
+    await Promise.all([User.init(), SocialTicket.init()]);
 
     // Settings
     delete process.env.GOOGLE_CLIENT_SECRET;
@@ -163,7 +163,7 @@ async function run() {
 
     // Too late, suspended
     v = await visit("g4", "late@gmail.com");
-    await GoogleTicket.updateMany({ googleId: "g4" }, { expiresAt: new Date(Date.now() - 1000) });
+    await SocialTicket.updateMany({ personId: "g4" }, { expiresAt: new Date(Date.now() - 1000) });
     check((await post("/google/exchange", proofOf(v))).code === "GOOGLE_LOGIN_EXPIRED", "an old ticket is refused");
     await User.updateOne({ _id: ravi.user.id }, { accountStatus: "suspended" });
     check((await post("/google/exchange", proofOf(await visit("g2", "ravi@gmail.com")))).code === "ACCOUNT_INACTIVE", "a suspended account stays closed");
@@ -184,7 +184,7 @@ async function run() {
     check((await remove({ googleTicket: v.ticket })).status === 400, "nor half a proof");
     v = await visit("g5", "bina@gmail.com");
     check((await remove({ googleTicket: v.ticket, googleSecret: v.secret })).status === 200, "logging in at Google again does");
-    check((await GoogleTicket.countDocuments({ googleId: "g5" })) === 0 && !(await User.findById(bina.user.id)).googleId, "nothing from Google is left");
+    check((await SocialTicket.countDocuments({ personId: "g5" })) === 0 && !(await User.findById(bina.user.id)).googleId, "nothing from Google is left");
     r = await post("/google/exchange", proofOf(await visit("g5", "bina@gmail.com")));
     check(r.data?.next === "register", "and a new account can be made", r);
   } finally {

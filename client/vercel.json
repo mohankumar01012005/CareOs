@@ -14,7 +14,7 @@
       ]
     },
     {
-      "source": "/google-login",
+      "source": "/(google|facebook)-login",
       "headers": [
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "X-Robots-Tag", "value": "noindex" }

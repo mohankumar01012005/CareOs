@@ -49,7 +49,7 @@ export const authApi = {
   },
 
   /**
-   * What the login page can offer: { phoneLogin, googleLogin }
+   * What the login page can offer: { phoneLogin, googleLogin, facebookLogin }
    */
   async getOptions() {
     return (await apiClient('/api/auth/options', { method: 'GET' })).data;
@@ -80,19 +80,19 @@ export const authApi = {
   },
 
   /**
-   * Google sign in: { url, secret } to start; then { ticket, secret } gives a session or the missing step
+   * Google / Facebook sign in (provider = "google" or "facebook"): { url, secret } to start; then { ticket, secret } gives a session or the missing step
    */
-  async startGoogle(returnTo) {
-    return (await apiClient('/api/auth/google/start', { method: 'POST', body: JSON.stringify({ returnTo }) })).data;
+  async startSocialLogin(provider, returnTo) {
+    return (await apiClient(`/api/auth/${provider}/start`, { method: 'POST', body: JSON.stringify({ returnTo }) })).data;
   },
-  async exchangeGoogle(proof) {
-    return (await apiClient('/api/auth/google/exchange', { method: 'POST', body: JSON.stringify(proof) })).data;
+  async exchangeSocialLogin(provider, proof) {
+    return (await apiClient(`/api/auth/${provider}/exchange`, { method: 'POST', body: JSON.stringify(proof) })).data;
   },
-  async registerWithGoogle(input) {
-    return (await apiClient('/api/auth/google/register', { method: 'POST', body: JSON.stringify(input) })).data;
+  async registerWithSocialLogin(provider, input) {
+    return (await apiClient(`/api/auth/${provider}/register`, { method: 'POST', body: JSON.stringify(input) })).data;
   },
-  async linkGoogle(input) {
-    return (await apiClient('/api/auth/google/link', { method: 'POST', body: JSON.stringify(input) })).data;
+  async linkSocialLogin(provider, input) {
+    return (await apiClient(`/api/auth/${provider}/link`, { method: 'POST', body: JSON.stringify(input) })).data;
   },
 
   /**
@@ -152,7 +152,7 @@ export const authApi = {
 
   /**
    * Delete my account. proof: { password }, or for an account without a password { code } from an SMS
-   * or { googleTicket, googleSecret } from a new Google sign in
+   * or { googleTicket, googleSecret } / { facebookTicket, facebookSecret } from a new sign in there
    */
   async deleteAccount(proof) {
     const response = await apiClient('/api/auth/me', {

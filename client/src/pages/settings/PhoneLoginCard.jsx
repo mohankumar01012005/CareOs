@@ -49,7 +49,7 @@ export function PhoneLoginCard({ user, onChange }) {
               {user.loginPhone ? 'Use a different number' : 'Turn on phone login'}
             </Button>
           )}
-          {user.loginPhone && (user.hasPassword !== false || user.googleLogin) && (
+          {user.loginPhone && (user.hasPassword !== false || user.googleLogin || user.facebookLogin) && (
             <Button variant="surface" size="lg" onClick={turnOff}>
               Turn off
             </Button>
